@@ -9,7 +9,8 @@ Map<String,dynamic> release(int code,List<String> abis,{bool draft=false}){
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   test('economic defaults and model-specific thinking configuration',(){
-    expect(defaultTextModel,'gemini-3.1-flash-lite');
+    expect(defaultTextModel,'gemini-3.5-flash-lite');
+    expect(explanationConfig('gemini-3.1-flash-lite')['thinkingConfig'],{'thinkingLevel':'MINIMAL'});
     expect(defaultAudioModel,'gemini-3.8-flash-lite-tts');
     expect(explanationConfig(defaultTextModel)['thinkingConfig'],{'thinkingLevel':'MINIMAL'});
     expect(explanationConfig('gemini-2.5-flash-lite')['thinkingConfig'],{'thinkingBudget':0});
@@ -26,6 +27,24 @@ void main(){
     await prefs.setString('gemini_text','gemini-3.8-flash');
     await migrateGeminiDefaults(prefs);
     expect(Gemini(prefs).textModel,'gemini-3.8-flash');
+  });
+  test('upgrades alpha.6 default even after v6 migration',() async {
+    SharedPreferences.setMockInitialValues({'gemini_economy_migrated_v6':true,'gemini_text':'gemini-3.1-flash-lite','gemini_audio':'gemini-3.8-flash-lite-tts','gemini_voice':'Puck'});
+    final prefs=await SharedPreferences.getInstance();
+    await migrateGeminiDefaults(prefs);
+    expect(Gemini(prefs).textModel,'gemini-3.5-flash-lite');
+    expect(Gemini(prefs).audioModel,'gemini-3.8-flash-lite-tts');
+    expect(Gemini(prefs).voice,'Puck');
+    await prefs.setString('gemini_text','gemini-3.1-flash-lite');
+    await migrateGeminiDefaults(prefs);
+    expect(Gemini(prefs).textModel,'gemini-3.1-flash-lite');
+  });
+  test('preserves custom choices after alpha.6 migration',() async {
+    SharedPreferences.setMockInitialValues({'gemini_economy_migrated_v6':true,'gemini_text':'gemini-3.8-flash','gemini_audio':'gemini-3.8-flash-tts'});
+    final prefs=await SharedPreferences.getInstance();
+    await migrateGeminiDefaults(prefs);
+    expect(Gemini(prefs).textModel,'gemini-3.8-flash');
+    expect(Gemini(prefs).audioModel,'gemini-3.8-flash-tts');
   });
   test('keeps customized model',() async {
     SharedPreferences.setMockInitialValues({'gemini_text':'gemini-2.5-flash-lite'});

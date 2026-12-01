@@ -1,4 +1,4 @@
-# Uai Bíblia — 0.1.0-alpha.6
+# Uai Bíblia — 0.1.0-alpha.7
 
 Leitor bíblico Android em Flutter. App ID: `br.com.uai.uai_biblia`. Android compile/target 36, min 24. Flutter 3.50.0, Java 17.
 
@@ -65,3 +65,10 @@ Testes locais executados: 3 testes Python de conversão (dados sintéticos); ver
 - Referências oficiais: https://ai.google.dev/gemini-api/docs/pricing e https://ai.google.dev/gemini-api/docs/deprecations.
 - Geração de áudio continua opcional; TTS local não usa tokens. Preços e cotas podem mudar.
 - Testes Dart de migração e configuração adicionados; execução Flutter e testes reais de API pendentes.
+
+## Alpha.7 — Gemini 3.5 Flash-Lite
+- Novo padrão de explicação: `gemini-3.5-flash-lite`, com `thinkingLevel: MINIMAL` e limite de 1024 tokens de saída.
+- Migração única de `gemini-3.1-flash-lite` para o novo padrão, inclusive quando a migração v6 já ocorreu. Preserva outras escolhas feitas após a v6, a voz e a chave local; instalações anteriores à v6 também recebem a migração de áudio original. O 3.1 pode ser selecionado manualmente depois da migração.
+- Áudio padrão permanece `gemini-3.8-flash-lite-tts`; TTS Android continua disponível. Nenhuma troca automática por modelos mais caros.
+- Documentação oficial consultada: https://ai.google.dev/gemini-api/docs/pricing e https://ai.google.dev/gemini-api/docs/thinking. Plano pago 3.5 Flash-Lite: US$ 0,30/1M entrada e US$ 2,50/1M saída (incluindo raciocínio); modalidade gratuita sujeita a cotas.
+- Testes Dart adicionais para atualização da v6 e preservação de escolhas. Execução Flutter e chamadas reais da API pendentes.

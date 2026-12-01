@@ -9,18 +9,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const native=MethodChannel('uai_biblia/native');
 const updateRepo=String.fromEnvironment('UPDATE_REPO');
-const defaultTextModel='gemini-3.1-flash-lite';
+const defaultTextModel='gemini-3.5-flash-lite';
 const defaultAudioModel='gemini-3.8-flash-lite-tts';
 // Migrate previous defaults once; preserve custom models and the local API key.
 Future<void> migrateGeminiDefaults(SharedPreferences prefs) async {
-  if(prefs.getBool('gemini_economy_migrated_v6')==true)return;
-  if(prefs.getString('gemini_text')=='gemini-3.8-flash')await prefs.setString('gemini_text',defaultTextModel);
-  if(prefs.getString('gemini_audio')=='gemini-3.8-flash-tts')await prefs.setString('gemini_audio',defaultAudioModel);
-  await prefs.setBool('gemini_economy_migrated_v6',true);
+  if(prefs.getBool('gemini_economy_migrated_v7')==true)return;
+  final migratedV6=prefs.getBool('gemini_economy_migrated_v6')==true;
+  final text=prefs.getString('gemini_text');
+  if(text=='gemini-3.1-flash-lite'||(!migratedV6&&text=='gemini-3.8-flash')){
+    await prefs.setString('gemini_text',defaultTextModel);
+  }
+  if(!migratedV6&&prefs.getString('gemini_audio')=='gemini-3.8-flash-tts'){
+    await prefs.setString('gemini_audio',defaultAudioModel);
+  }
+  await prefs.setBool('gemini_economy_migrated_v7',true);
 }
 Map<String,dynamic> explanationConfig(String model)=>{
   'maxOutputTokens':1024,
-  if(model==defaultTextModel||model=='gemini-3.5-flash-lite')'thinkingConfig':{'thinkingLevel':'MINIMAL'},
+  if(model==defaultTextModel||model=='gemini-3.1-flash-lite')'thinkingConfig':{'thinkingLevel':'MINIMAL'},
   if(model=='gemini-2.5-flash-lite')'thinkingConfig':{'thinkingBudget':0},
 };
 String friendly(Object e)=>e is SocketException?'Sem conexão com a internet.':e is TimeoutException?'Tempo de resposta excedido.':e.toString();
