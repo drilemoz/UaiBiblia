@@ -18,6 +18,8 @@ jobs:
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       GH_TOKEN: ${{ github.token }}
+      AL_CORE_ENDPOINT: ${{ vars.AL_CORE_ENDPOINT }}
+      AL_CORE_PRIVACY_URL: ${{ vars.AL_CORE_PRIVACY_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -88,7 +90,7 @@ jobs:
           if [[ -s release-data/bpm.json ]]; then
             BIBLE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/bpm.json"
           fi
-          args=(--release --build-number="$GITHUB_RUN_NUMBER" --target-platform=android-arm,android-arm64,android-x64 --dart-define="BIBLE_DOWNLOAD_URL=$BIBLE_URL" --dart-define="UPDATE_REPO=$GITHUB_REPOSITORY")
+          args=(--release --build-number="$GITHUB_RUN_NUMBER" --target-platform=android-arm,android-arm64,android-x64 --dart-define="BIBLE_DOWNLOAD_URL=$BIBLE_URL" --dart-define="UPDATE_REPO=$GITHUB_REPOSITORY" --dart-define="AL_CORE_ENDPOINT=$AL_CORE_ENDPOINT" --dart-define="AL_CORE_PRIVACY_URL=$AL_CORE_PRIVACY_URL")
           mkdir -p dist
           flutter build apk "${args[@]}"
           cp build/app/outputs/flutter-apk/app-release.apk "dist/UaiBiblia-${TAG}-universal.apk"
@@ -109,7 +111,7 @@ jobs:
         run: |
           set -euo pipefail
           files=(dist/*.apk dist/SHA256SUMS.txt)
-          notes=$'APKs Android assinados, com Bíblia Livre integrada. Versão alfa.\n\n- arm64-v8a: aparelhos ARM de 64 bits.\n- armeabi-v7a: aparelhos ARM de 32 bits.\n- x86_64: dispositivos e emuladores x86-64.\n- universal: contém todas as três arquiteturas.\n\nInstale apenas um APK. Todos usam o mesmo ID e código de versão.'
+          notes="$(cat docs/release-notes.md)"$'\n\nAPKs Android assinados, com Bíblia Livre integrada. Versão alfa.\n\n- arm64-v8a: aparelhos ARM de 64 bits.\n- armeabi-v7a: aparelhos ARM de 32 bits.\n- x86_64: dispositivos e emuladores x86-64.\n- universal: contém todas as três arquiteturas.\n\nInstale apenas um APK. Todos usam o mesmo ID e código de versão.'
           if [[ -s release-data/bpm.json ]]; then
             files+=(release-data/bpm.json)
             notes+=" BPM disponível para download."

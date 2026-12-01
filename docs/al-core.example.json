@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "configVersion": 1,
+  "updatedAt": "2026-12-01T00:00:00Z",
+  "organization": {"name": "AL Sistemas", "country": "Brasil", "website": "https://alsistemas.vercel.app"},
+  "developer": {"name": "Adriedson Lemos", "independent": true, "website": "https://adriedsonlemos.vercel.app"},
+  "contacts": {"email": "drilemoz@gmail.com", "whatsapp": "https://wa.me/5537998747642", "phone": "+55 37 99874-7642"},
+  "donations": {"enabled": true, "pixKey": "drilemoz@gmail.com", "pixKeyType": "email", "qrCode": null, "copyPaste": null},
+  "supporters": [],
+  "applications": [],
+  "announcements": [],
+  "appConfig": {"br.com.uai.uai_biblia": {"welcomeEnabled": true, "announcementsEnabled": true}},
+  "preferences": {"refreshHours": 24, "donationReminders": false}
+}

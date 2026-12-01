@@ -23,8 +23,6 @@ import javax.crypto.spec.GCMParameterSpec
 
 class MainActivity : FlutterActivity() {
     private var player: MediaPlayer? = null
-    private var audioState = "idle"
-    private var audioError = ""
     private val vault by lazy { getSharedPreferences("gemini_vault", MODE_PRIVATE) }
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -48,7 +46,7 @@ class MainActivity : FlutterActivity() {
         }
         return String(cipher.doFinal(data.copyOfRange(12, data.size)), Charsets.UTF_8)
     }
-    private fun stopAudio() { player?.release(); player = null; audioState = "idle"; audioError = "" }
+    private fun stopAudio() { player?.release(); player = null }
     @Suppress("DEPRECATION")
     private fun code(info: android.content.pm.PackageInfo): Long = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
     @Suppress("DEPRECATION")
@@ -91,7 +89,22 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "getKey" -> result.success(readSecret())
                     "setKey" -> { saveSecret(call.argument<String>("value") ?: ""); result.success(null) }
-                    "device" -> result.success(mapOf("code" to code(packageManager.getPackageInfo(packageName, 0)), "abis" to Build.SUPPORTED_ABIS.toList(), "version" to packageManager.getPackageInfo(packageName, 0).versionName))
+                    "device" -> {
+                        val info = packageManager.getPackageInfo(packageName, 0)
+                        result.success(mapOf("code" to code(info), "abis" to Build.SUPPORTED_ABIS.toList(), "version" to info.versionName, "updated" to (info.lastUpdateTime > info.firstInstallTime)))
+                    }
+                    "openLink" -> {
+                        val raw = call.argument<String>("url") ?: error("Link ausente")
+                        val uri = Uri.parse(raw)
+                        require((uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null && uri.port == -1) || (uri.scheme == "mailto" && uri.schemeSpecificPart.matches(Regex("[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}"))))
+                        val action = if (uri.scheme == "mailto") Intent.ACTION_SENDTO else Intent.ACTION_VIEW
+                        startActivity(Intent(action, uri)); result.success(null)
+                    }
+                    "shareText" -> {
+                        val text = call.argument<String>("text") ?: error("Texto ausente")
+                        require(text.length <= 4096)
+                        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Compartilhar")); result.success(null)
+                    }
                     "verifyUpdate", "install" -> {
                         val path = call.argument<String>("path")!!
                         val expected = call.argument<Number>("code")?.toLong()
@@ -110,28 +123,12 @@ class MainActivity : FlutterActivity() {
                         val f = File(call.argument<String>("path")!!).canonicalFile
                         require(f.parentFile == File(cacheDir, "audio").canonicalFile)
                         stopAudio()
-                        val media = MediaPlayer(); player = media; audioState = "preparing"
+                        val media = MediaPlayer(); player = media
                         media.setDataSource(f.path)
-                        media.setOnPreparedListener { if (player === it) { it.start(); audioState = "playing" } }
-                        media.setOnCompletionListener { if (player === it) { stopAudio(); audioState = "completed" } }
-                        media.setOnErrorListener { mp, _, _ -> if (player === mp) { stopAudio(); audioState = "error"; audioError = "Não foi possível reproduzir o áudio." }; true }
+                        media.setOnPreparedListener { if (player === it) it.start() }
+                        media.setOnCompletionListener { if (player === it) stopAudio() }
+                        media.setOnErrorListener { mp, _, _ -> if (player === mp) stopAudio(); true }
                         media.prepareAsync(); result.success(null)
-                    }
-                    "audioState" -> {
-                        val m = player
-                        val available = audioState == "playing" || audioState == "paused"
-                        result.success(mapOf("state" to audioState, "position" to (if (available) m?.currentPosition ?: 0 else 0), "duration" to (if (available) m?.duration ?: 0 else 0), "error" to audioError))
-                    }
-                    "pauseAudio" -> { if (audioState == "playing") { player?.pause(); audioState = "paused" }; result.success(null) }
-                    "resumeAudio" -> { if (audioState == "paused") { player?.start(); audioState = "playing" }; result.success(null) }
-                    "seekAudio" -> { if (audioState == "playing" || audioState == "paused") { val m = player; if (m != null) m.seekTo((call.argument<Int>("position") ?: 0).coerceIn(0, m.duration.coerceAtLeast(0))) }; result.success(null) }
-                    "openAIStudio" -> {
-                        val url = when (call.argument<String>("page")) {
-                            "limits" -> "https://aistudio.google.com/rate-limit"
-                            "billing" -> "https://aistudio.google.com/billing"
-                            else -> "https://aistudio.google.com/apikey"
-                        }
-                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))); result.success(null)
                     }
                     "shareAudio" -> {
                         val f = File(call.argument<String>("path")!!).canonicalFile

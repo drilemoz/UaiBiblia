@@ -1,4 +1,4 @@
-# Uai Bíblia — 0.1.0-alpha.10
+# Uai Bíblia — 0.1.0-alpha.9
 
 Leitor bíblico Android em Flutter. App ID: `br.com.uai.uai_biblia`. Android compile/target 36, min 24. Flutter 3.50.0, Java 17.
 
@@ -88,11 +88,9 @@ Testes locais executados: 3 testes Python de conversão (dados sintéticos); ver
 - APK escolhido por ABI; validação de tamanho, código de versão, pacote, certificados e SHA-256 quando presente na API do GitHub. Verificação nativa em thread separada.
 - Nenhum secret novo; quatro APKs e SDK 36 mantidos. Flutter e Android não disponíveis localmente; testes Dart/Kotlin e download real dependem do CI/dispositivo.
 
-## Alpha.10 — central Gemini e áudio
-- Ajustes Gemini em página própria, com colar/mostrar chave, tutorial expansível e link oficial, modelos econômicos, retorno visível do teste e confirmação para remoção. O teste valida metadados dos modelos e geração real de texto; não confirma a cota de áudio.
-- Ícone de voz Gemini ao lado do TTS offline na barra de leitura. Seleção múltipla ou capítulo atual, com confirmação explícita antes de gerar (limite existente de 12.000 caracteres). Mantida a ação do versículo.
-- Explicação em tela própria rolável, original expansível, cópia, detalhes da geração, tokens quando informados.
-- Áudio em tela própria, tempo de geração, voz, modelo, duração WAV, tamanho, reprodução/pausa/retomada/parada, busca de posição e compartilhamento. Arquivo continua temporário; somente o último áudio é mantido.
-- Erros HTTP 429 e 402 distinguidos, link para limites/faturamento, espera conforme Retry-After ou RetryInfo quando fornecidos. Sem estimativa inventada de saldo e sem repetição automática cobrada.
-- SDK 36, secrets, quatro APKs e central de atualizações preservados. Testes Dart e Kotlin dependem da compilação no CI; testes Python locais não validam o Gemini.
-- Fontes: https://ai.google.dev/gemini-api/docs/troubleshooting e https://ai.google.dev/gemini-api/docs/rate-limits.
+## Alpha.10 — AL Sistemas Core
+- Nova tela Sobre e apoio em Ajustes e na tela inicial. Contatos, Pix voluntário, compartilhamento, apoiadores, catálogo, avisos, histórico, licenças e atualização de informações.
+- Boas-vindas/atualização sem repetição por instalação/build, restritas à tela inicial; preferência de silêncio para avisos opcionais.
+- Contrato e integração futura: [docs/AL_CORE.md](docs/AL_CORE.md). Sem endpoint configurado, os recursos institucionais locais funcionam offline.
+- Pix fixado localmente; QR Code, Copia e Cola e política de privacidade não são simulados. Sem API real, mural e catálogo remoto vazios.
+- Mantidos SDK 36, quatro APKs, leitura, Gemini, TTS, assinatura e atualizador. Flutter/Android não disponíveis neste ambiente; testes Dart e compilação dependem do workflow.

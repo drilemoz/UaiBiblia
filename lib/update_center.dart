@@ -50,6 +50,10 @@ class UpdateManager extends ChangeNotifier {
     }catch(e){status=friendly(e);}
     finally{checking=false;_emit();}
   }
+  Future<void> _rememberNotes(ReleaseUpdate r) async {
+    final versionMatch=RegExp(r'^v(.+)-\d+-\d+$').firstMatch(r.tag);
+    if(versionMatch!=null){try{await prefs.setString('al_core_release_notes',jsonEncode({'code':r.code,'version':versionMatch.group(1),'notes':r.notes}));}catch(_){/* optional metadata must not block installation */}}
+  }
   Future<void> _cleanupOld() async {
     if(_dir==null)return;
     await for(final f in _dir!.list()){
@@ -124,7 +128,7 @@ class UpdateManager extends ChangeNotifier {
       validating=true;status='Validando APK…';_emit();
       await part.rename(apk.path);
       try{await _verify(r,apk);}catch(e){await apk.delete();received=0;rethrow;}
-      ready=true;status='APK verificado. Pronto para instalar.';
+      await _rememberNotes(r);ready=true;status='APK verificado. Pronto para instalar.';
     }catch(e){if(!_pause)status='Download interrompido: ${friendly(e)}';}
     finally{client.close(force:true);_client=null;downloading=false;validating=false;speed=0;if(_pause&&!ready)status='Download pausado.';_emit();}
   }
@@ -135,7 +139,7 @@ class UpdateManager extends ChangeNotifier {
   }
   Future<void> install() async {
     final r=release;if(r==null||!ready||busy)return;installing=true;_emit();
-    try{final file=_apk(r);final result=await native.invokeMethod<String>('install',{'path':file.path,'code':r.code,'digest':r.digest});status=result=='permission'?'Autorize esta fonte no Android e toque em Instalar novamente.':'Confirme a instalação na tela do Android.';}
+    try{await _rememberNotes(r);final file=_apk(r);final result=await native.invokeMethod<String>('install',{'path':file.path,'code':r.code,'digest':r.digest});status=result=='permission'?'Autorize esta fonte no Android e toque em Instalar novamente.':'Confirme a instalação na tela do Android.';}
     catch(e){try{await _restoreFile();}catch(_){ready=false;}status='Falha na instalação: ${friendly(e)}';}
     finally{installing=false;_emit();}
   }
