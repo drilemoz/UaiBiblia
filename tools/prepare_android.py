@@ -31,3 +31,14 @@ import shutil
 for density in ['mdpi','hdpi','xhdpi','xxhdpi','xxxhdpi']:
     folder=root/f'android/app/src/main/res/mipmap-{density}';folder.mkdir(parents=True,exist_ok=True)
     shutil.copyfile(root/f'assets/launcher/{density}.png',folder/'ic_launcher.png')
+# Bridge: local Android Keystore, audio playback, package verification and installer.
+shutil.copyfile(root/'native/MainActivity.kt',root/'android/app/src/main/kotlin/br/com/uai/uai_biblia/MainActivity.kt')
+p=root/'android/app/src/main/AndroidManifest.xml';s=p.read_text()
+s=s.replace('<application','<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <application android:allowBackup="false"',1)
+s=s.replace('</application>','''<provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.updates" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />
+        </provider>
+    </application>''',1)
+p.write_text(s)
+p=root/'android/app/src/main/res/xml/update_paths.xml';p.parent.mkdir(parents=True,exist_ok=True);p.write_text('<paths xmlns:android="http://schemas.android.com/apk/res/android"><cache-path name="updates" path="updates/" /><cache-path name="audio" path="audio/" /></paths>')
+p=root/'android/app/build.gradle.kts';s=p.read_text();s+='\n dependencies { implementation("androidx.core:core:1.15.0") }\n';p.write_text(s)

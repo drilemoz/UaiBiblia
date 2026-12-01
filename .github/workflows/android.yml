@@ -88,7 +88,7 @@ jobs:
           if [[ -s release-data/bpm.json ]]; then
             BIBLE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/bpm.json"
           fi
-          args=(--release --build-number="$GITHUB_RUN_NUMBER" --target-platform=android-arm,android-arm64,android-x64 --dart-define="BIBLE_DOWNLOAD_URL=$BIBLE_URL")
+          args=(--release --build-number="$GITHUB_RUN_NUMBER" --target-platform=android-arm,android-arm64,android-x64 --dart-define="BIBLE_DOWNLOAD_URL=$BIBLE_URL" --dart-define="UPDATE_REPO=$GITHUB_REPOSITORY")
           mkdir -p dist
           flutter build apk "${args[@]}"
           cp build/app/outputs/flutter-apk/app-release.apk "dist/UaiBiblia-${TAG}-universal.apk"
