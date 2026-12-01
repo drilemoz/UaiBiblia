@@ -40,5 +40,5 @@ s=s.replace('</application>','''<provider android:name="androidx.core.content.Fi
         </provider>
     </application>''',1)
 p.write_text(s)
-p=root/'android/app/src/main/res/xml/update_paths.xml';p.parent.mkdir(parents=True,exist_ok=True);p.write_text('<paths xmlns:android="http://schemas.android.com/apk/res/android"><cache-path name="updates" path="updates/" /><cache-path name="audio" path="audio/" /></paths>')
+p=root/'android/app/src/main/res/xml/update_paths.xml';p.parent.mkdir(parents=True,exist_ok=True);p.write_text('<paths xmlns:android="http://schemas.android.com/apk/res/android"><files-path name="updates" path="updates/" /><cache-path name="audio" path="audio/" /></paths>')
 p=root/'android/app/build.gradle.kts';s=p.read_text();s+='\n dependencies { implementation("androidx.core:core:1.15.0") }\n';p.write_text(s)

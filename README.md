@@ -1,4 +1,4 @@
-# Uai Bíblia — 0.1.0-alpha.8
+# Uai Bíblia — 0.1.0-alpha.9
 
 Leitor bíblico Android em Flutter. App ID: `br.com.uai.uai_biblia`. Android compile/target 36, min 24. Flutter 3.50.0, Java 17.
 
@@ -79,3 +79,11 @@ Testes locais executados: 3 testes Python de conversão (dados sintéticos); ver
 - Espaçamento vertical reduzido e cores de destaque menores, com identificação por tooltip. Preservados os seis callbacks, a seleção múltipla e os destaques.
 - Corrigida a versão desatualizada exibida nos Ajustes.
 - Testes de widget para dimensões, acionamento e acessibilidade por tooltip, executados pelo workflow. Compilação e testes Flutter ainda pendentes localmente.
+
+## Alpha.9 — central de atualizações
+- Ajustes → Central de atualizações: versão instalada, build, ABI, última consulta, versão disponível, tamanho, notas, progresso, velocidade e estimativa de tempo.
+- Consulta automática padrão ligada, intervalo de 6 horas (opções 1/6/12/24 h); download automático desligado por padrão, opcional, usando qualquer conexão disponível. Instalação sempre depende da confirmação do usuário no Android.
+- Baixar, pausar, continuar e remover; arquivos parciais e metadados persistidos no armazenamento privado. Se o servidor não aceitar Range e responder 200, reinicia o download. Pausa/remoção manual impedem novo download automático da mesma release.
+- Transferências continuam ao sair da central enquanto o processo está vivo; sem serviço foreground/WorkManager nesta versão, não garantimos continuidade com app encerrado.
+- APK escolhido por ABI; validação de tamanho, código de versão, pacote, certificados e SHA-256 quando presente na API do GitHub. Verificação nativa em thread separada.
+- Nenhum secret novo; quatro APKs e SDK 36 mantidos. Flutter e Android não disponíveis localmente; testes Dart/Kotlin e download real dependem do CI/dispositivo.

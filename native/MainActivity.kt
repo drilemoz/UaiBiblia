@@ -15,6 +15,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.security.KeyStore
+import java.security.MessageDigest
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -49,9 +50,9 @@ class MainActivity : FlutterActivity() {
     @Suppress("DEPRECATION")
     private fun code(info: android.content.pm.PackageInfo): Long = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
     @Suppress("DEPRECATION")
-    private fun install(path: String): String {
+    private fun verifyUpdate(path: String, expected: Long?, digest: String?): File {
         val f = File(path).canonicalFile
-        require(f.parentFile == File(cacheDir, "updates").canonicalFile && f.name.endsWith(".apk"))
+        require(f.parentFile == File(filesDir, "updates").canonicalFile && f.name.endsWith(".apk"))
         val flag = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
         val current = packageManager.getPackageInfo(packageName, flag)
         val candidate = packageManager.getPackageArchiveInfo(f.path, flag) ?: error("APK inválido")
@@ -59,6 +60,19 @@ class MainActivity : FlutterActivity() {
         val old = if (Build.VERSION.SDK_INT >= 28) current.signingInfo?.apkContentsSigners else current.signatures
         val next = if (Build.VERSION.SDK_INT >= 28) candidate.signingInfo?.apkContentsSigners else candidate.signatures
         require(old != null && next != null && old.isNotEmpty() && old.toSet() == next.toSet()) { "Assinatura incompatível" }
+        require(expected == null || code(candidate) == expected) { "Versão do APK diferente da Release" }
+        if (digest != null) {
+            val md = MessageDigest.getInstance("SHA-256")
+            f.inputStream().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) { val n = input.read(buffer); if (n < 0) break; md.update(buffer, 0, n) }
+            }
+            val actual = "sha256:" + md.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            require(actual.equals(digest, ignoreCase = true)) { "Checksum SHA-256 incorreto" }
+        }
+        return f
+    }
+    private fun install(f: File): String {
         if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             return "permission"
@@ -75,8 +89,21 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "getKey" -> result.success(readSecret())
                     "setKey" -> { saveSecret(call.argument<String>("value") ?: ""); result.success(null) }
-                    "device" -> result.success(mapOf("code" to code(packageManager.getPackageInfo(packageName, 0)), "abis" to Build.SUPPORTED_ABIS.toList()))
-                    "install" -> result.success(install(call.argument<String>("path")!!))
+                    "device" -> result.success(mapOf("code" to code(packageManager.getPackageInfo(packageName, 0)), "abis" to Build.SUPPORTED_ABIS.toList(), "version" to packageManager.getPackageInfo(packageName, 0).versionName))
+                    "verifyUpdate", "install" -> {
+                        val path = call.argument<String>("path")!!
+                        val expected = call.argument<Number>("code")?.toLong()
+                        val digest = call.argument<String>("digest")
+                        Thread {
+                            try {
+                                val f = verifyUpdate(path, expected, digest)
+                                runOnUiThread {
+                                    try { result.success(if (call.method == "install") install(f) else null) }
+                                    catch (e: Exception) { result.error("native", e.message, null) }
+                                }
+                            } catch (e: Exception) { runOnUiThread { result.error("native", e.message, null) } }
+                        }.start()
+                    }
                     "play" -> {
                         val f = File(call.argument<String>("path")!!).canonicalFile
                         require(f.parentFile == File(cacheDir, "audio").canonicalFile)
