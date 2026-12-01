@@ -81,14 +81,27 @@ jobs:
           VERSION=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
           TAG="v${VERSION}-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
-          flutter build apk --release --build-number="$GITHUB_RUN_NUMBER" --dart-define="BIBLE_DOWNLOAD_URL=https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/bpm.json"
+          BIBLE_URL=""
+          if [[ -s release-data/bpm.json ]]; then
+            BIBLE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/bpm.json"
+          fi
+          flutter build apk --release --build-number="$GITHUB_RUN_NUMBER" --dart-define="BIBLE_DOWNLOAD_URL=$BIBLE_URL"
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk "dist/UaiBiblia-${TAG}.apk"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "dist/UaiBiblia-${TAG}.apk"
           sha256sum dist/*.apk > dist/SHA256SUMS.txt
       - name: Publish direct APK release
         run: |
-          gh release create "$RELEASE_TAG" dist/*.apk dist/SHA256SUMS.txt release-data/bpm.json --target "$GITHUB_SHA" --title "Uai Bíblia $RELEASE_TAG" --notes "APK Android assinado; Bíblia Livre integrada; BPM opcional. Versão alfa." --prerelease
+          set -euo pipefail
+          files=(dist/*.apk dist/SHA256SUMS.txt)
+          notes="APK Android assinado; Bíblia Livre integrada. Versão alfa."
+          if [[ -s release-data/bpm.json ]]; then
+            files+=(release-data/bpm.json)
+            notes+=" BPM disponível para download."
+          else
+            notes+=" BPM indisponível nesta compilação."
+          fi
+          gh release create "$RELEASE_TAG" "${files[@]}" --target "$GITHUB_SHA" --title "Uai Bíblia $RELEASE_TAG" --notes "$notes" --prerelease
       - name: Remove signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/uai-biblia.p12"

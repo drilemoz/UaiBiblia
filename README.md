@@ -1,11 +1,11 @@
-# Uai Bíblia — 0.1.0-alpha.2
+# Uai Bíblia — 0.1.0-alpha.3
 
 Leitor bíblico Android em Flutter. App ID: `br.com.uai.uai_biblia`. Android compile/target 36, min 24. Flutter 3.50.0, Java 17.
 
 ## Publicar no GitHub
 1. Crie um repositório **público** (para download anônimo da tradução), extraia este ZIP na raiz e preserve a pasta `.github`.
 2. Antes de enviar ao GitHub, configure os quatro secrets em Settings > Secrets and variables > Actions > New repository secret, usando o arquivo privado de assinatura entregue separadamente. Não envie o arquivo de assinatura ao repositório.
-3. Envie para `main` ou abra Actions > Uai Bíblia — Android APK Release > Run workflow. O único workflow prepara o Android, baixa e valida as traduções, executa análise e testes, assina e publica um APK direto em Releases (pré-release), junto do checksum e do arquivo opcional `bpm.json`.
+3. Envie para `main` ou abra Actions > Uai Bíblia — Android APK Release > Run workflow. O único workflow prepara o Android, baixa e valida as traduções, executa análise e testes, assina e publica um APK direto em Releases (pré-release), junto do checksum e do arquivo opcional `bpm.json`, quando disponível e validado.
 4. Não precisa de PAT: utiliza `github.token` com `contents: write`. Se as políticas da organização bloquearem publicação, ajuste a permissão do Actions. Preserve a mesma chave para atualizações Android.
 
 ## Executar localmente
@@ -38,3 +38,11 @@ Testes locais executados: 3 testes Python de conversão (dados sintéticos); ver
 - A etapa seguinte verifica os executáveis e a plataforma, normaliza as variáveis SDK e configura o Flutter.
 - Mantidos o ID do aplicativo, o único workflow e os quatro secrets anteriores. Não é necessário gerar nova chave.
 - Validação local: testes Python do conversor, estrutura YAML e sintaxe Bash das etapas. A execução no runner e o APK continuam pendentes.
+
+## Correção alpha.3
+- Release 2: SDK 36 e validação inicial da assinatura aprovados; download eBible falhou com HTTP 403.
+- A Bíblia Livre usa como primeira opção o release oficial 2018.2.0 Textus Receptus do projeto blivre. Os arquivos VPL oficiais eBible são alternativas; o corpus BibleNLP/eBible é a última opção, com numeração alinhada e indicação nos créditos. O corpus não inclui notas; referências podem diferir da edição original.
+- Downloads com timeout, limite de tamanho, tentativas para falhas transitórias e validação antes de gravar. A Bíblia Livre continua obrigatória: não é publicado APK sem texto validado.
+- BPM é opcional: se todas as fontes falharem, não bloqueia o APK e a biblioteca informa indisponibilidade. O workflow publica BPM somente quando o arquivo existe e foi validado.
+- Mantidos ID do app, SDK 36, secrets e um único workflow. Não gere outra chave.
+- O download real e a compilação Flutter continuam pendentes: ambiente local sem DNS externo e sem Flutter. Testes sintéticos não substituem a conferência editorial integral das traduções.
