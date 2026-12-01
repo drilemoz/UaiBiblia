@@ -1,4 +1,4 @@
-# Uai Bíblia — 0.1.0-alpha.1
+# Uai Bíblia — 0.1.0-alpha.2
 
 Leitor bíblico Android em Flutter. App ID: `br.com.uai.uai_biblia`. Android compile/target 36, min 24. Flutter 3.50.0, Java 17.
 
@@ -31,3 +31,10 @@ Implementação inicial: leitura, navegação por livros e capítulos, busca por
 Pendências: validação real no Android, compartilhamento nativo, planos de leitura, IA, referências cruzadas, versículo diário dinâmico, rolagem automática, atualização automática pelo GitHub e cânones adicionais. A narração requer uma voz em português instalada; a disponibilidade offline depende do mecanismo do aparelho.
 
 Testes locais executados: 3 testes Python de conversão (dados sintéticos); verificação de YAML e delimitadores Dart. Sem Flutter/Android SDK ou rede externa neste ambiente; não foi possível executar build, análise Dart, testes Flutter ou baixar e inspecionar os arquivos bíblicos completos. O primeiro workflow é a validação de integração real, não uma compilação já confirmada.
+
+## Correção alpha.2
+- Log do release 1: `sdkmanager: command not found`, código 127.
+- O workflow instala explicitamente as ferramentas Android com `android-actions/setup-android@v3`, aceita licenças e instala plataforma 36 e build-tools 36.0.0.
+- A etapa seguinte verifica os executáveis e a plataforma, normaliza as variáveis SDK e configura o Flutter.
+- Mantidos o ID do aplicativo, o único workflow e os quatro secrets anteriores. Não é necessário gerar nova chave.
+- Validação local: testes Python do conversor, estrutura YAML e sintaxe Bash das etapas. A execução no runner e o APK continuam pendentes.
