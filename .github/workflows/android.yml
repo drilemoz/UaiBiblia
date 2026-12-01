@@ -11,7 +11,7 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 60
     env:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -66,6 +66,8 @@ jobs:
           flutter create --platforms=android --org br.com.uai --project-name uai_biblia --no-pub "$RUNNER_TEMP/native"
           cp -r "$RUNNER_TEMP/native/android" ./android
           python tools/prepare_android.py
+          # Direct GitHub distribution: use the same versionCode for all APKs.
+          printf '\nforce-version-code-ignoring-abi=true\n' >> android/gradle.properties
       - name: Prepare and validate Bible translations
         run: |
           python -m unittest discover -s tools -p 'test_*.py'
@@ -75,9 +77,10 @@ jobs:
           flutter pub get
           flutter analyze --no-fatal-infos
           flutter test
-      - name: Build signed APK
+      - name: Build signed universal and architecture-specific APKs
         shell: bash
         run: |
+          set -euo pipefail
           VERSION=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
           TAG="v${VERSION}-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
@@ -85,16 +88,28 @@ jobs:
           if [[ -s release-data/bpm.json ]]; then
             BIBLE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/bpm.json"
           fi
-          flutter build apk --release --build-number="$GITHUB_RUN_NUMBER" --dart-define="BIBLE_DOWNLOAD_URL=$BIBLE_URL"
+          args=(--release --build-number="$GITHUB_RUN_NUMBER" --target-platform=android-arm,android-arm64,android-x64 --dart-define="BIBLE_DOWNLOAD_URL=$BIBLE_URL")
           mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk "dist/UaiBiblia-${TAG}.apk"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "dist/UaiBiblia-${TAG}.apk"
-          sha256sum dist/*.apk > dist/SHA256SUMS.txt
+          flutter build apk "${args[@]}"
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/UaiBiblia-${TAG}-universal.apk"
+          flutter build apk "${args[@]}" --split-per-abi
+          for abi in armeabi-v7a arm64-v8a x86_64; do
+            cp "build/app/outputs/flutter-apk/app-${abi}-release.apk" "dist/UaiBiblia-${TAG}-${abi}.apk"
+          done
+          python tools/verify_apks.py dist "$TAG"
+          tools_dir="$ANDROID_HOME/build-tools/36.0.0"
+          for apk in dist/*.apk; do
+            "$tools_dir/apksigner" verify "$apk"
+            badging=$("$tools_dir/aapt" dump badging "$apk")
+            package_line=${badging%%$'\n'*}
+            [[ "$package_line" == *"name='br.com.uai.uai_biblia'"* && "$package_line" == *"versionCode='$GITHUB_RUN_NUMBER'"* && "$package_line" == *"versionName='$VERSION'"* ]] || { echo "::error::Unexpected package or version in $apk"; exit 1; }
+          done
+          (cd dist && sha256sum ./*.apk > SHA256SUMS.txt)
       - name: Publish direct APK release
         run: |
           set -euo pipefail
           files=(dist/*.apk dist/SHA256SUMS.txt)
-          notes="APK Android assinado; Bíblia Livre integrada. Versão alfa."
+          notes=$'APKs Android assinados, com Bíblia Livre integrada. Versão alfa.\n\n- arm64-v8a: aparelhos ARM de 64 bits.\n- armeabi-v7a: aparelhos ARM de 32 bits.\n- x86_64: dispositivos e emuladores x86-64.\n- universal: contém todas as três arquiteturas.\n\nInstale apenas um APK. Todos usam o mesmo ID e código de versão.'
           if [[ -s release-data/bpm.json ]]; then
             files+=(release-data/bpm.json)
             notes+=" BPM disponível para download."

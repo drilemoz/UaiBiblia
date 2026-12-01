@@ -1,11 +1,11 @@
-# Uai Bíblia — 0.1.0-alpha.3
+# Uai Bíblia — 0.1.0-alpha.4
 
 Leitor bíblico Android em Flutter. App ID: `br.com.uai.uai_biblia`. Android compile/target 36, min 24. Flutter 3.50.0, Java 17.
 
 ## Publicar no GitHub
 1. Crie um repositório **público** (para download anônimo da tradução), extraia este ZIP na raiz e preserve a pasta `.github`.
 2. Antes de enviar ao GitHub, configure os quatro secrets em Settings > Secrets and variables > Actions > New repository secret, usando o arquivo privado de assinatura entregue separadamente. Não envie o arquivo de assinatura ao repositório.
-3. Envie para `main` ou abra Actions > Uai Bíblia — Android APK Release > Run workflow. O único workflow prepara o Android, baixa e valida as traduções, executa análise e testes, assina e publica um APK direto em Releases (pré-release), junto do checksum e do arquivo opcional `bpm.json`, quando disponível e validado.
+3. Envie para `main` ou abra Actions > Uai Bíblia — Android APK Release > Run workflow. O único workflow prepara o Android, baixa e valida as traduções, executa análise e testes, assina e publica quatro APKs diretamente em Releases (pré-release), junto do checksum e do arquivo opcional `bpm.json`, quando disponível e validado.
 4. Não precisa de PAT: utiliza `github.token` com `contents: write`. Se as políticas da organização bloquearem publicação, ajuste a permissão do Actions. Preserve a mesma chave para atualizações Android.
 
 ## Executar localmente
@@ -46,3 +46,10 @@ Testes locais executados: 3 testes Python de conversão (dados sintéticos); ver
 - BPM é opcional: se todas as fontes falharem, não bloqueia o APK e a biblioteca informa indisponibilidade. O workflow publica BPM somente quando o arquivo existe e foi validado.
 - Mantidos ID do app, SDK 36, secrets e um único workflow. Não gere outra chave.
 - O download real e a compilação Flutter continuam pendentes: ambiente local sem DNS externo e sem Flutter. Testes sintéticos não substituem a conferência editorial integral das traduções.
+
+## Alteração alpha.4 — APKs por arquitetura
+- Um único workflow publica quatro APKs assinados: `universal`, `arm64-v8a`, `armeabi-v7a` e `x86_64`. Não é necessário instalar mais de um. O universal contém as três ABIs.
+- Primeiro compila o universal e depois as três variantes com `--split-per-abi`. Os APKs compartilham ID, versão, código de versão e chave de assinatura, adequados à distribuição direta pelo GitHub. A propriedade Gradle `force-version-code-ignoring-abi=true` desabilita os incrementos de código por ABI.
+- Antes da publicação, verifica as bibliotecas nativas de cada APK, a assinatura, o ID, a versão e o código de versão. SHA256SUMS.txt contém os quatro arquivos, com caminhos relativos.
+- Mantidos SDK 36, secrets, textos bíblicos e interface. O tempo limite do job passou de 35 para 60 minutos para comportar a compilação adicional.
+- Validação local: testes Python do conversor e do verificador de APKs, sintaxe Bash, estrutura YAML. A compilação real e instalação Android permanecem pendentes por falta de Flutter/SDK no ambiente local.
