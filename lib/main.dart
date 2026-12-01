@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'bible.dart';
 import 'online.dart';
+import 'verse_action_bar.dart';
 
 void main() {WidgetsFlutterBinding.ensureInitialized();runApp(const UaiBiblia());}
 const gold=Color(0xff9c7136);
@@ -90,10 +91,113 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
   Widget home(){final day=bible.find('PSA',23,'1');return ListView(padding:const EdgeInsets.all(16),children:[Card(child:Padding(padding:const EdgeInsets.all(20),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('PARA MEDITAR',style:TextStyle(color:gold,fontSize:12,fontWeight:FontWeight.bold,letterSpacing:1.2)),const SizedBox(height:10),Text(day?.text??'Abra a Bíblia para começar.',style:const TextStyle(fontSize:22,fontFamily:'serif')),const SizedBox(height:8),const Text('Salmos 23:1'),Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:()=>go(bible.books.indexWhere((b)=>b.code=='PSA'),22),icon:const Icon(Icons.arrow_forward),label:const Text('Ler capítulo')))]))),const SizedBox(height:12),ListTile(leading:const Icon(Icons.menu_book),title:const Text('Continue lendo'),subtitle:Text('$reference • ${bible.name}'),trailing:const Icon(Icons.chevron_right),onTap:()=>go(bookIndex,chapterIndex,v:verseIndex)),const Divider(),Wrap(spacing:8,runSpacing:8,children:[ActionChip(avatar:const Icon(Icons.library_books),label:const Text('Traduções'),onPressed:library),ActionChip(avatar:const Icon(Icons.search),label:const Text('Pesquisar'),onPressed:()=>setState(()=>tab=2)),ActionChip(avatar:const Icon(Icons.bookmark_border),label:const Text('Marcações'),onPressed:()=>setState(()=>tab=3))]),const SizedBox(height:20),Text('Leitura offline • ${bible.books.length} livros',style:Theme.of(pageContext).textTheme.bodySmall)]);}
   Widget reader(){final dark=paper=='dark';final bg=dark?const Color(0xff171a1d):paper=='sepia'?const Color(0xfffaf5e8):Colors.white;final fg=dark?const Color(0xffe8e5df):const Color(0xff29251f);final other=bibles[version=='bl'?'bpm':'bl'];return Column(children:[Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[TextButton.icon(onPressed:library,icon:const Icon(Icons.translate,size:18),label:Text(version.toUpperCase())),IconButton(tooltip:speaking?'Parar':'Ouvir capítulo',onPressed:()=>speak(chapter.verses),icon:Icon(speaking?Icons.stop_circle_outlined:Icons.headphones)),IconButton(tooltip:'Personalizar leitura',onPressed:settings,icon:const Icon(Icons.text_fields)),IconButton(tooltip:'Comparar traduções',onPressed:(){if(other==null){library();return;}setState(()=>compare=!compare);},icon:Icon(compare?Icons.view_agenda:Icons.view_agenda_outlined)),IconButton(tooltip:'Fundo de leitura',onPressed:()=>update(()=>paper=paper=='sepia'?'dark':paper=='dark'?'light':'sepia'),icon:const Icon(Icons.contrast))]),if(selected.isNotEmpty)Material(color:Theme.of(pageContext).colorScheme.secondaryContainer,child:Row(children:[IconButton(onPressed:()=>setState(selected.clear),icon:const Icon(Icons.close)),Expanded(child:Text('${selected.length} selecionado(s)')),TextButton(onPressed:()=>verseActions(chapter.verses.where((v)=>selected.contains(v.number)).toList()),child:const Text('Ações'))])),Expanded(child:ColoredBox(color:bg,child:GestureDetector(onHorizontalDragEnd:(d){if((d.primaryVelocity??0).abs()>250)step(d.primaryVelocity!<0?1:-1);},child:SingleChildScrollView(key:ValueKey('$version/$bookIndex/$chapterIndex'),controller:scroll,padding:const EdgeInsets.fromLTRB(18,20,18,30),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:List.generate(chapter.verses.length+1,(i){if(i==0)return Padding(padding:const EdgeInsets.only(bottom:18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(book.name.toUpperCase(),style:TextStyle(color:fg.withValues(alpha:.65),fontSize:12,letterSpacing:1.4)),Text('Capítulo ${chapter.number}',style:TextStyle(color:fg,fontSize:30,fontFamily:classic?'serif':null))]));final v=chapter.verses[i-1];final id=key(v);final color=marks[id];final alternate=other?.find(book.code,chapter.number,v.number);return InkWell(key:i-1==verseIndex?anchor:null,onLongPress:()=>setState(()=>selected.add(v.number)),onTap:(){update(()=>verseIndex=i-1);if(selected.isNotEmpty){setState((){if(!selected.add(v.number))selected.remove(v.number);});}else{verseActions([v]);}},child:Container(margin:const EdgeInsets.only(bottom:5),padding:const EdgeInsets.symmetric(vertical:5,horizontal:5),decoration:BoxDecoration(color:selected.contains(v.number)?gold.withValues(alpha:.28):color!=null&&color>=0&&color<highlights.length?highlights[color].withValues(alpha:dark ? .35 : .65):null,borderRadius:BorderRadius.circular(6)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text.rich(TextSpan(style:TextStyle(fontSize:font,height:spacing,color:fg,fontFamily:classic?'serif':null),children:[TextSpan(text:'${v.number}  ',style:TextStyle(color:dark?const Color(0xffe1ba78):gold,fontSize:font*.65,fontWeight:FontWeight.bold)),TextSpan(text:v.text)])),if(saved.contains(id)||notes.containsKey(id))Icon(notes.containsKey(id)?Icons.sticky_note_2_outlined:Icons.bookmark,size:14,color:gold),if(compare&&other!=null)Padding(padding:const EdgeInsets.only(top:5,left:14),child:Text('${other.id.toUpperCase()} • ${alternate?.text??'Sem correspondência exata'}',style:TextStyle(fontSize:font*.84,height:spacing,color:fg.withValues(alpha:.77))))])));})))))),Row(children:[IconButton(tooltip:'Capítulo anterior',onPressed:bookIndex==0&&chapterIndex==0?null:()=>step(-1),icon:const Icon(Icons.chevron_left)),Expanded(child:Column(mainAxisSize:MainAxisSize.min,children:[Text('Capítulo ${chapter.number} de ${book.chapters.length}',style:const TextStyle(fontSize:12)),LinearProgressIndicator(value:(chapterIndex+1)/book.chapters.length,minHeight:2)])),IconButton(tooltip:'Próximo capítulo',onPressed:bookIndex==bible.books.length-1&&chapterIndex==book.chapters.length-1?null:()=>step(1),icon:const Icon(Icons.chevron_right))])]);}
   Future<void> chooseBook() async {final chosen=await showModalBottomSheet<int>(context:pageContext,isScrollControlled:true,builder:(ctx)=>FractionallySizedBox(heightFactor:.85,child:Column(children:[const Padding(padding:EdgeInsets.all(16),child:Text('Escolha o livro',style:TextStyle(fontSize:20,fontWeight:FontWeight.bold))),Expanded(child:ListView.builder(itemCount:bible.books.length,itemBuilder:(c,i)=>Column(children:[if(i==0||i==39)Padding(padding:const EdgeInsets.all(10),child:Text(i==0?'ANTIGO TESTAMENTO':'NOVO TESTAMENTO',style:const TextStyle(color:gold,fontWeight:FontWeight.bold))),ListTile(title:Text(bible.books[i].name),trailing:Text('${bible.books[i].chapters.length} cap.'),selected:i==bookIndex,onTap:()=>Navigator.pop(ctx,i))])))])));if(chosen==null||!mounted)return;final c=await showModalBottomSheet<int>(context:pageContext,isScrollControlled:true,builder:(ctx)=>FractionallySizedBox(heightFactor:.65,child:Column(children:[Padding(padding:const EdgeInsets.all(16),child:Text(bible.books[chosen].name,style:const TextStyle(fontSize:20))),Expanded(child:GridView.builder(padding:const EdgeInsets.all(12),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:6,crossAxisSpacing:6,mainAxisSpacing:6),itemCount:bible.books[chosen].chapters.length,itemBuilder:(ctx,i)=>OutlinedButton(style:OutlinedButton.styleFrom(padding:EdgeInsets.zero),onPressed:()=>Navigator.pop(ctx,i),child:Text('${i+1}'))))])));if(c!=null&&mounted)go(chosen,c);}
-  Future<void> verseActions(List<Verse> verses) async {final ids=verses.map(key).toList();final text=verses.map((v)=>v.text).join('\n');final label='$reference:${verses.map((v)=>v.number).join(',')}';await showModalBottomSheet<void>(context:pageContext,showDragHandle:true,isScrollControlled:true,builder:(ctx)=>SafeArea(child:SingleChildScrollView(child:Padding(padding:const EdgeInsets.fromLTRB(16,0,16,18),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),const SizedBox(height:8),Text(text,maxLines:4,overflow:TextOverflow.ellipsis),const SizedBox(height:14),Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[for(var i=0;i<highlights.length;i++)InkWell(onTap:(){update((){for(final id in ids){marks[id]=i;}});Navigator.pop(ctx);},child:CircleAvatar(radius:17,backgroundColor:highlights[i])),IconButton(tooltip:'Remover destaque',onPressed:(){update((){for(final id in ids){marks.remove(id);}});Navigator.pop(ctx);},icon:const Icon(Icons.format_color_reset))]),const Divider(),Wrap(spacing:8,runSpacing:5,children:[ActionChip(avatar:const Icon(Icons.copy,size:18),label:const Text('Copiar'),onPressed:(){Clipboard.setData(ClipboardData(text:'$text\n$label — ${bible.name}'));Navigator.pop(ctx);message('Copiado.');}),ActionChip(avatar:const Icon(Icons.bookmark_border),label:Text(ids.every(saved.contains)?'Remover salvo':'Salvar'),onPressed:(){update((){final remove=ids.every(saved.contains);for(final id in ids){if(remove){saved.remove(id);}else{saved.add(id);}}});Navigator.pop(ctx);}),ActionChip(avatar:const Icon(Icons.edit_note),label:const Text('Anotar'),onPressed:(){Navigator.pop(ctx);unawaited(editNote(ids));}),ActionChip(avatar:const Icon(Icons.volume_up_outlined),label:const Text('Ouvir offline'),onPressed:(){Navigator.pop(ctx);unawaited(speak(verses));}),ActionChip(avatar:const Icon(Icons.auto_awesome),label:const Text('Explicar IA'),onPressed:(){Navigator.pop(ctx);unawaited(useAI('$label — ${bible.name}',text,audio:false));}),ActionChip(avatar:const Icon(Icons.graphic_eq),label:const Text('Áudio IA'),onPressed:(){Navigator.pop(ctx);unawaited(useAI(label,text,audio:true));})])])))));if(mounted)setState(selected.clear);}
+  Future<void> verseActions(List<Verse> verses) async {
+    final ids = verses.map(key).toList();
+    final text = verses.map((v) => v.text).join('\n');
+    final label = '$reference:${verses.map((v) => v.number).join(',')}';
+    final allSaved = ids.every(saved.contains);
+    const colorNames = ['Amarelo', 'Verde', 'Azul', 'Rosa', 'Lilás'];
+    await showModalBottomSheet<void>(
+      context: pageContext,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 16)),
+                    const SizedBox(height: 4),
+                    Text(text, maxLines: 4, overflow: TextOverflow.ellipsis),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  for (var i = 0; i < highlights.length; i++)
+                    Expanded(
+                      child: IconButton(
+                        tooltip: 'Destacar: ${colorNames[i]}',
+                        padding: EdgeInsets.zero,
+                        onPressed: () {
+                          update(() {
+                            for (final id in ids) { marks[id] = i; }
+                          });
+                          Navigator.pop(ctx);
+                        },
+                        icon: CircleAvatar(radius: 13, backgroundColor: highlights[i]),
+                      ),
+                    ),
+                  Expanded(
+                    child: IconButton(
+                      tooltip: 'Remover destaque',
+                      padding: EdgeInsets.zero,
+                      onPressed: () {
+                        update(() {
+                          for (final id in ids) { marks.remove(id); }
+                        });
+                        Navigator.pop(ctx);
+                      },
+                      icon: const Icon(Icons.format_color_reset, size: 22),
+                    ),
+                  ),
+                ],
+              ),
+              const Divider(height: 1),
+              VerseActionBar(actions: [
+                VerseAction(Icons.copy, 'Copiar', 'Copiar versículos', () {
+                  Clipboard.setData(ClipboardData(text: '$text\n$label — ${bible.name}'));
+                  Navigator.pop(ctx);
+                  message('Copiado.');
+                }),
+                VerseAction(allSaved ? Icons.bookmark : Icons.bookmark_border,
+                    allSaved ? 'Remover' : 'Salvar',
+                    allSaved ? 'Remover dos salvos' : 'Salvar versículos', () {
+                  update(() {
+                    final remove = ids.every(saved.contains);
+                    for (final id in ids) {
+                      if (remove) { saved.remove(id); } else { saved.add(id); }
+                    }
+                  });
+                  Navigator.pop(ctx);
+                }),
+                VerseAction(Icons.edit_note, 'Anotar', 'Anotar', () {
+                  Navigator.pop(ctx);
+                  unawaited(editNote(ids));
+                }),
+                VerseAction(Icons.volume_up_outlined, 'Ouvir', 'Ouvir offline', () {
+                  Navigator.pop(ctx);
+                  unawaited(speak(verses));
+                }),
+                VerseAction(Icons.auto_awesome, 'Explicar', 'Explicar IA', () {
+                  Navigator.pop(ctx);
+                  unawaited(useAI('$label — ${bible.name}', text, audio: false));
+                }),
+                VerseAction(Icons.graphic_eq, 'Áudio IA', 'Áudio IA', () {
+                  Navigator.pop(ctx);
+                  unawaited(useAI(label, text, audio: true));
+                }),
+              ]),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (mounted) setState(selected.clear);
+  }
   Future<void> editNote(List<String> ids) async {final controller=TextEditingController(text:notes[ids.first]??'');final result=await showDialog<String>(context:pageContext,builder:(ctx)=>AlertDialog(title:const Text('Anotação'),content:TextField(controller:controller,maxLines:5,decoration:const InputDecoration(hintText:'Escreva sua reflexão')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(ctx,controller.text),child:const Text('Salvar'))]));controller.dispose();if(result!=null&&mounted)update((){for(final id in ids){if(result.trim().isEmpty){notes.remove(id);}else{notes[id]=result.trim();}}});}
   Widget search(){final matches=<({int b,int c,int v,Verse verse})>[];final term=normalize(searchTerm.trim());if(term.length>=2){outer:for(var b=0;b<bible.books.length;b++){final bk=bible.books[b];for(var c=0;c<bk.chapters.length;c++){final ch=bk.chapters[c];for(var v=0;v<ch.verses.length;v++){final item=ch.verses[v];if(normalize('${bk.name} ${ch.number}:${item.number} ${item.text}').contains(term)){matches.add((b:b,c:c,v:v,verse:item));if(matches.length>=200)break outer;}}}}}return Column(children:[Padding(padding:const EdgeInsets.all(12),child:TextField(controller:query,onChanged:(s)=>setState(()=>searchTerm=s),decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:'Palavra, frase ou referência',suffixIcon:IconButton(onPressed:(){query.clear();setState(()=>searchTerm='');},icon:const Icon(Icons.clear)),border:const OutlineInputBorder()))),Text(term.length<2?'Pesquise na Bíblia offline':matches.length==200?'Primeiros 200 resultados':'${matches.length} resultados'),Expanded(child:ListView.builder(itemCount:matches.length,itemBuilder:(ctx,i){final m=matches[i];return ListTile(title:Text('${bible.books[m.b].name} ${bible.books[m.b].chapters[m.c].number}:${m.verse.number}',style:const TextStyle(color:gold)),subtitle:Text(m.verse.text),onTap:()=>go(m.b,m.c,v:m.v));}))]);}
   Widget savedPage(){final all={...saved,...marks.keys,...notes.keys}.toList();if(all.isEmpty)return const Center(child:Text('Seus favoritos, destaques e notas aparecem aqui.'));return ListView.builder(itemCount:all.length,itemBuilder:(ctx,i){final id=all[i],parts=id.split('/');final data=bibles[parts[0]];if(data==null)return const SizedBox.shrink();final b=data.books.indexWhere((x)=>x.code==parts[1]);if(b<0)return const SizedBox.shrink();final c=data.books[b].chapters.indexWhere((x)=>x.number==int.tryParse(parts[2]));if(c<0)return const SizedBox.shrink();final verses=data.books[b].chapters[c].verses;final v=verses.indexWhere((x)=>x.number==parts[3]);if(v<0)return const SizedBox.shrink();return ListTile(leading:Icon(notes.containsKey(id)?Icons.edit_note:saved.contains(id)?Icons.bookmark:Icons.highlight,color:gold),title:Text('${data.books[b].name} ${parts[2]}:${parts[3]} • ${data.id.toUpperCase()}'),subtitle:Text('${verses[v].text}${notes.containsKey(id)?'\nNota: ${notes[id]}':''}'),onTap:(){switchVersion(data.id);go(b,c,v:v);},trailing:IconButton(tooltip:'Remover marcações',onPressed:()=>update((){saved.remove(id);marks.remove(id);notes.remove(id);}),icon:const Icon(Icons.delete_outline)));});}
   Future<void> library() async {await showModalBottomSheet<void>(context:pageContext,showDragHandle:true,isScrollControlled:true,builder:(ctx)=>SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:Column(mainAxisSize:MainAxisSize.min,children:[const Text('Biblioteca de Bíblias',style:TextStyle(fontSize:21,fontWeight:FontWeight.bold)),for(final id in ['bl','bpm'])ListTile(leading:const Icon(Icons.menu_book,color:gold),title:Text(id=='bl'?'Bíblia Livre':'Bíblia Portuguesa Mundial'),subtitle:Text(bibles.containsKey(id)?'Instalada • 66 livros • Offline':downloading?'Baixando…':downloadUrl.isEmpty?'Indisponível nesta versão':'Download • Tradução em revisão'),trailing:Icon(bibles.containsKey(id)?(id==version?Icons.check_circle:Icons.chevron_right):Icons.download),onTap:(){Navigator.pop(ctx);if(bibles.containsKey(id)){switchVersion(id);}else{unawaited(download());}}),const Divider(),Text(bibles['bl']!.credit,style:const TextStyle(fontSize:11)),if(bibles.containsKey('bpm'))Text(bibles['bpm']!.credit,style:const TextStyle(fontSize:11)),const Text('BPM: domínio público, em revisão.',style:TextStyle(fontSize:11))]))));}
-  Future<void> settings() async {await showModalBottomSheet<void>(context:pageContext,isScrollControlled:true,showDragHandle:true,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[const Text('Ajustes',style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),const SizedBox(height:14),const Text('Tema do aplicativo'),Wrap(spacing:6,children:[for(final item in ['system','light','dark'])ChoiceChip(label:Text({'system':'Sistema','light':'Claro','dark':'Escuro'}[item]!),selected:mode==item,onSelected:(_){update(()=>mode=item);refresh((){});})]),const SizedBox(height:12),const Text('Fundo de leitura'),Wrap(spacing:6,children:[for(final item in ['light','sepia','dark'])ChoiceChip(label:Text({'light':'Claro','sepia':'Sépia','dark':'Escuro'}[item]!),selected:paper==item,onSelected:(_){update(()=>paper=item);refresh((){});})]),Text('Tamanho do texto: ${font.round()}'),Slider(value:font,min:14,max:32,divisions:18,onChanged:(v){update(()=>font=v);refresh((){});}),const Text('Espaçamento entre linhas'),Slider(value:spacing,min:1.2,max:2,onChanged:(v){update(()=>spacing=v);refresh((){});}),SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Fonte clássica'),value:classic,onChanged:(v){update(()=>classic=v);refresh((){});}),const Divider(),ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.auto_awesome),title:const Text('Gemini • Inteligência artificial'),subtitle:const Text('Chave API, modelos e voz'),trailing:const Icon(Icons.chevron_right),onTap:(){Navigator.pop(ctx);if(prefs!=null)unawaited(geminiSettings(pageContext,prefs!));}),SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Verificar atualizações automaticamente'),value:prefs?.getBool('auto_updates')??true,onChanged:(v){prefs?.setBool('auto_updates',v);refresh((){});}),ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.system_update),title:const Text('Verificar atualizações'),subtitle:const Text('GitHub Releases'),onTap:(){Navigator.pop(ctx);unawaited(checkUpdates(manual:true));}),const Divider(),const Text('Uai Bíblia • 0.1.0-alpha.6'),const Text('Leitura offline. Narração depende da voz instalada no Android.')])))));}
+  Future<void> settings() async {await showModalBottomSheet<void>(context:pageContext,isScrollControlled:true,showDragHandle:true,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[const Text('Ajustes',style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),const SizedBox(height:14),const Text('Tema do aplicativo'),Wrap(spacing:6,children:[for(final item in ['system','light','dark'])ChoiceChip(label:Text({'system':'Sistema','light':'Claro','dark':'Escuro'}[item]!),selected:mode==item,onSelected:(_){update(()=>mode=item);refresh((){});})]),const SizedBox(height:12),const Text('Fundo de leitura'),Wrap(spacing:6,children:[for(final item in ['light','sepia','dark'])ChoiceChip(label:Text({'light':'Claro','sepia':'Sépia','dark':'Escuro'}[item]!),selected:paper==item,onSelected:(_){update(()=>paper=item);refresh((){});})]),Text('Tamanho do texto: ${font.round()}'),Slider(value:font,min:14,max:32,divisions:18,onChanged:(v){update(()=>font=v);refresh((){});}),const Text('Espaçamento entre linhas'),Slider(value:spacing,min:1.2,max:2,onChanged:(v){update(()=>spacing=v);refresh((){});}),SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Fonte clássica'),value:classic,onChanged:(v){update(()=>classic=v);refresh((){});}),const Divider(),ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.auto_awesome),title:const Text('Gemini • Inteligência artificial'),subtitle:const Text('Chave API, modelos e voz'),trailing:const Icon(Icons.chevron_right),onTap:(){Navigator.pop(ctx);if(prefs!=null)unawaited(geminiSettings(pageContext,prefs!));}),SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Verificar atualizações automaticamente'),value:prefs?.getBool('auto_updates')??true,onChanged:(v){prefs?.setBool('auto_updates',v);refresh((){});}),ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.system_update),title:const Text('Verificar atualizações'),subtitle:const Text('GitHub Releases'),onTap:(){Navigator.pop(ctx);unawaited(checkUpdates(manual:true));}),const Divider(),const Text('Uai Bíblia • 0.1.0-alpha.8'),const Text('Leitura offline. Narração depende da voz instalada no Android.')])))));}
 }

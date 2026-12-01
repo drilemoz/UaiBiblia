@@ -1,4 +1,4 @@
-# Uai Bíblia — 0.1.0-alpha.7
+# Uai Bíblia — 0.1.0-alpha.8
 
 Leitor bíblico Android em Flutter. App ID: `br.com.uai.uai_biblia`. Android compile/target 36, min 24. Flutter 3.50.0, Java 17.
 
@@ -72,3 +72,10 @@ Testes locais executados: 3 testes Python de conversão (dados sintéticos); ver
 - Áudio padrão permanece `gemini-3.8-flash-lite-tts`; TTS Android continua disponível. Nenhuma troca automática por modelos mais caros.
 - Documentação oficial consultada: https://ai.google.dev/gemini-api/docs/pricing e https://ai.google.dev/gemini-api/docs/thinking. Plano pago 3.5 Flash-Lite: US$ 0,30/1M entrada e US$ 2,50/1M saída (incluindo raciocínio); modalidade gratuita sujeita a cotas.
 - Testes Dart adicionais para atualização da v6 e preservação de escolhas. Execução Flutter e chamadas reais da API pendentes.
+
+
+## Alpha.8 — ações de versículos compactas
+- Seis ações em uma única linha, com ícones e legendas curtas em larguras suficientes. Em telas menores ou com texto ampliado, usa somente ícones com tooltips; em janelas muito estreitas, permite rolagem horizontal sem reduzir alvos de toque abaixo de 48 dp.
+- Espaçamento vertical reduzido e cores de destaque menores, com identificação por tooltip. Preservados os seis callbacks, a seleção múltipla e os destaques.
+- Corrigida a versão desatualizada exibida nos Ajustes.
+- Testes de widget para dimensões, acionamento e acessibilidade por tooltip, executados pelo workflow. Compilação e testes Flutter ainda pendentes localmente.
