@@ -1,1 +1,33 @@
-# UaiBiblia
+# Uai Bíblia — 0.1.0-alpha.1
+
+Leitor bíblico Android em Flutter. App ID: `br.com.uai.uai_biblia`. Android compile/target 36, min 24. Flutter 3.50.0, Java 17.
+
+## Publicar no GitHub
+1. Crie um repositório **público** (para download anônimo da tradução), extraia este ZIP na raiz e preserve a pasta `.github`.
+2. Antes de enviar ao GitHub, configure os quatro secrets em Settings > Secrets and variables > Actions > New repository secret, usando o arquivo privado de assinatura entregue separadamente. Não envie o arquivo de assinatura ao repositório.
+3. Envie para `main` ou abra Actions > Uai Bíblia — Android APK Release > Run workflow. O único workflow prepara o Android, baixa e valida as traduções, executa análise e testes, assina e publica um APK direto em Releases (pré-release), junto do checksum e do arquivo opcional `bpm.json`.
+4. Não precisa de PAT: utiliza `github.token` com `contents: write`. Se as políticas da organização bloquearem publicação, ajuste a permissão do Actions. Preserve a mesma chave para atualizações Android.
+
+## Executar localmente
+Com Flutter 3.50.0, JDK 17 e SDK 36 instalados:
+```
+flutter create --platforms=android --org br.com.uai --project-name uai_biblia --no-pub /tmp/uai-biblia-native
+cp -r /tmp/uai-biblia-native/android ./android
+python tools/prepare_android.py
+python tools/bibles.py
+flutter pub get
+flutter run
+```
+No APK local, o download de BPM só é habilitado se `BIBLE_DOWNLOAD_URL` for configurada via `--dart-define` com URL de um arquivo `bpm.json` criado pelo conversor. A compilação release exige os secrets de assinatura e `ANDROID_KEYSTORE_PATH`. Não é necessário servidor próprio.
+
+## Conteúdo e licenças
+- Bíblia Livre: © 2018 Diego Santos, Mario Sérgio e Marco Teles. [CC BY 3.0 Brasil](https://creativecommons.org/licenses/by/3.0/br/). [Fonte oficial da distribuição](https://ebible.org/find/details.php?id=porbr2018). Integrada no APK após o workflow.
+- Bíblia Portuguesa Mundial: domínio público, rascunho ainda em revisão. [Fonte](https://ebible.org/bible/details.php?id=porbrbsl). Download pelo release correspondente ao APK, com cache privado no aparelho.
+- O conversor reorganiza os arquivos VPL em JSON, sem modernizar o texto; registra URL e SHA-256 da origem. Apenas os 66 livros do cânone protestante são incluídos nesta versão. Outras versões só serão adicionadas com autorização adequada. A fonte é mutável; para builds reprodutíveis, deve-se fixar um snapshot auditado futuramente.
+
+## Estado da versão
+Implementação inicial: leitura, navegação por livros e capítulos, busca por texto/referências (até 200 resultados), seleção múltipla, cópia, destaques, favoritos, notas, comparação por referência exata, personalização e narração via TTS. A última referência tocada é salva. Armazenamento local: JSON e SharedPreferences, sem SQLite nesta versão. A tela inicial mostra passagem fixa para meditação, não uma seleção diária automática.
+
+Pendências: validação real no Android, compartilhamento nativo, planos de leitura, IA, referências cruzadas, versículo diário dinâmico, rolagem automática, atualização automática pelo GitHub e cânones adicionais. A narração requer uma voz em português instalada; a disponibilidade offline depende do mecanismo do aparelho.
+
+Testes locais executados: 3 testes Python de conversão (dados sintéticos); verificação de YAML e delimitadores Dart. Sem Flutter/Android SDK ou rede externa neste ambiente; não foi possível executar build, análise Dart, testes Flutter ou baixar e inspecionar os arquivos bíblicos completos. O primeiro workflow é a validação de integração real, não uma compilação já confirmada.
