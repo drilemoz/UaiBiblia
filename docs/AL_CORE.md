@@ -27,3 +27,6 @@ A versão e build efetivos vêm de `device` na ponte Android. O atualizador salv
 
 ### Apresentação das notas (alpha.15)
 O aviso de atualização renderiza as notas da versão instalada com o formatador local, sem marcadores Markdown crus. `currentReleaseNotes` separa os blocos históricos explicitamente identificados dos releases legados; as notas originais armazenadas não são alteradas. `docs/release-notes.md` passa a conter somente a versão atual para publicação no GitHub. O histórico anterior acompanha o aplicativo como `docs/release-history.md`, acessível pela tela Sobre e pelo botão Histórico do aviso, com link para os releases oficiais.
+
+### Apoio compacto (alpha.16)
+Chave Pix local com cópia inline, compartilhamento, site, WhatsApp e mural em uma linha de ícones com tooltips. QR e código copia e cola não são exibidos quando indisponíveis.

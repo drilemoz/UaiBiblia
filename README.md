@@ -1,4 +1,4 @@
-# Uai Bíblia — 0.1.0-alpha.15
+# Uai Bíblia — 0.1.0-alpha.16
 
 Leitor bíblico Android em Flutter. App ID: `br.com.uai.uai_biblia`. Android compile/target 36, min 24. Flutter 3.50.0, Java 17.
 
@@ -131,3 +131,11 @@ Validação local da alpha.11: 13 testes Python aprovados; estrutura dos delimit
 - Comparação usa apenas traduções instaladas, apresenta as duas identificadas, permite inversão e layout vertical/lado a lado (vertical automático em largura inferior a 300 dp na área de conteúdo).
 - Notas atuais formatadas no aviso e atualizador. Histórico anterior em `docs/release-history.md` (asset offline) e GitHub. Notas armazenadas originais são preservadas.
 - Versão `0.1.0-alpha.15+15`; sem dependências novas. Flutter/Android SDK indisponíveis no ambiente local; build e testes Dart pendentes.
+
+## Alpha.16 — Início e apoio
+- Versículo diário por data local, com referências temáticas selecionadas no texto da tradução ativa. Sorteio de toda a Bíblia offline, com exclusão recente de melhor esforço. A troca manual não altera o versículo diário.
+- Atalhos para Antigo/Novo Testamento, temas, histórico e sorteio. Favoritos, compartilhamento e explicação a partir do cartão.
+- Atividade local: capítulos distintos abertos, dias de acesso à leitura e favoritos existentes. Não mede leitura concluída; começa nesta versão, sem inventar histórico anterior. Histórico recente limitado a 100 capítulos.
+- Pop-up de apoio compacto com cópia do Pix no cartão e quatro ícones de ação. Dados de pagamento locais preservados.
+- Planos de leitura, metas e devocionais ficam para próxima etapa.
+- Flutter/Android SDK indisponíveis localmente; testes Dart e compilação pendentes.

@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'bible.dart';
+import 'home_content.dart';
 import 'online.dart';
 import 'gemini_reader.dart';
 import 'verse_action_bar.dart';
@@ -64,6 +66,51 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
     await Navigator.of(pageContext).push(MaterialPageRoute<void>(builder:(ctx)=>AboutPage(controller:c,actions:coreActions,openUpdates:(){Navigator.pop(ctx);unawaited(openUpdates());})));
   }
   Timer? updateTimer;
+  Timer? dayTimer;
+  final activity=ReadingActivity();
+  final random=Random();
+  final recentRandom=<String>[];
+  PassageRef? shuffledPassage;
+  String homeDate=readingDay(DateTime.now());
+  void refreshHomeDate(){
+    final today=readingDay(DateTime.now());
+    if(mounted&&today!=homeDate)setState((){homeDate=today;shuffledPassage=null;});
+  }
+  void recordVisit(){
+    if(loading||error!=null||prefs==null)return;
+    activity.visit(book.code,chapter.number,DateTime.now());
+    final p=prefs!;
+    unawaited(p.setStringList('activity_chapters',activity.chapters.toList()));
+    unawaited(p.setStringList('activity_days',activity.days.toList()));
+    unawaited(p.setStringList('activity_recent',activity.recent.toList()));
+  }
+  void shuffleHome(){
+    final current=shuffledPassage??dailyPassage(bible,DateTime.now());
+    final chosen=randomPassage(bible,random,exclude:{current.id,...recentRandom});
+    setState((){shuffledPassage=chosen;recentRandom.add(chosen.id);if(recentRandom.length>20)recentRandom.removeAt(0);});
+  }
+  void openPassage(PassageRef passage){final at=passage.locate(bible);if(at!=null)go(at.b,at.c,v:at.v);}
+  Future<void> sharePassage(PassageRef passage,Verse verse) async {
+    try{await native.invokeMethod<void>('shareText',{'text':'${verse.text}\n${passage.label(bible)} — ${bible.name}'});}catch(_){message('Compartilhamento indisponível.');}
+  }
+  Future<void> readingHistory() async {
+    await showModalBottomSheet<void>(context:pageContext,isScrollControlled:true,showDragHandle:true,builder:(ctx)=>SafeArea(child:FractionallySizedBox(heightFactor:.65,child:Column(children:[
+      Text('Histórico de leitura',style:Theme.of(ctx).textTheme.titleLarge),
+      Expanded(child:activity.recent.isEmpty?const Center(child:Text('Os capítulos abertos aparecem aqui.')):ListView(children:[for(final id in activity.recent)if(historyItem(id)!=null)ListTile(leading:const Icon(Icons.history),title:Text(historyItem(id)!.label),trailing:const Icon(Icons.chevron_right),onTap:(){final item=historyItem(id)!;Navigator.pop(ctx);go(item.b,item.c);})])),
+    ]))));
+  }
+  ({int b,int c,String label})? historyItem(String id){
+    final parts=id.split('/');if(parts.length!=2)return null;
+    final b=bible.books.indexWhere((item)=>item.code==parts[0]);if(b<0)return null;
+    final c=bible.books[b].chapters.indexWhere((item)=>item.number==int.tryParse(parts[1]));if(c<0)return null;
+    return (b:b,c:c,label:'${bible.books[b].name} ${bible.books[b].chapters[c].number}');
+  }
+  Future<void> exploreThemes() async {
+    final theme=await showModalBottomSheet<String>(context:pageContext,showDragHandle:true,builder:(ctx)=>SafeArea(child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[Text('Temas bíblicos',style:Theme.of(ctx).textTheme.titleLarge),for(final entry in themes.entries)ListTile(leading:const Icon(Icons.bookmark_outline),title:Text(entry.key),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.pop(ctx,entry.key))]))));
+    if(theme==null||!mounted)return;
+    await showModalBottomSheet<void>(context:pageContext,isScrollControlled:true,showDragHandle:true,builder:(ctx)=>SafeArea(child:FractionallySizedBox(heightFactor:.65,child:Column(children:[Text(theme,style:Theme.of(ctx).textTheme.titleLarge),Expanded(child:ListView(children:[for(final passage in themes[theme]!)if(passage.text(bible)!=null)ListTile(title:Text(passage.label(bible)),subtitle:Text(passage.text(bible)!.text),onTap:(){Navigator.pop(ctx);openPassage(passage);})]))]))));
+  }
+
   bool foreground=true;
   bool centerOpen=false;
   String? notifiedTag;
@@ -83,7 +130,7 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
       ScaffoldMessenger.of(pageContext).showSnackBar(SnackBar(content:Text(manager.ready?'Atualização pronta para instalar.':'Nova versão disponível.'),action:SnackBarAction(label:'Abrir',onPressed:()=>unawaited(openUpdates()))));
     }
   }
-  @override void didChangeAppLifecycleState(AppLifecycleState state){foreground=state==AppLifecycleState.resumed;if(foreground){unawaited(coreTick());unawaited(checkUpdates());}}
+  @override void didChangeAppLifecycleState(AppLifecycleState state){foreground=state==AppLifecycleState.resumed;if(foreground){refreshHomeDate();if(tab==1)recordVisit();unawaited(coreTick());unawaited(checkUpdates());}}
   GeminiReader? geminiReader;
   String? lastSpokenVerse;
   bool lastGeminiActive=false;
@@ -161,7 +208,7 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
   Chapter get chapter=>book.chapters[chapterIndex];
   String get reference=>'${book.name} ${chapter.number}';
   String key(Verse v)=>'$version/${book.code}/${chapter.number}/${v.number}';
-  @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);init();updateTimer=Timer.periodic(const Duration(minutes:15),(_){unawaited(coreTick());unawaited(checkUpdates());});}
+  @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);init();dayTimer=Timer.periodic(const Duration(minutes:1),(_){if(foreground)refreshHomeDate();});updateTimer=Timer.periodic(const Duration(minutes:15),(_){unawaited(coreTick());unawaited(checkUpdates());});}
   Future<File> localBible() async=>File('${(await getApplicationDocumentsDirectory()).path}/bpm.json');
   Future<void> init() async {
     try {
@@ -178,6 +225,7 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
       mode=p.getString('mode')??'system';paper=p.getString('paper')??'sepia';font=(p.getDouble('font')??19).clamp(14,32).toDouble();classic=p.getBool('classic')??true;spacing=(p.getDouble('spacing')??1.55).clamp(1.2,2).toDouble();
       justified=p.getBool('reader_justified')??false;compareHorizontal=p.getBool('compare_horizontal')??false;compareId=p.getString('compare_id')??'bpm';compare=(p.getBool('compare_enabled')??false)&&alternateId!=null;
       marks.addAll(Map<String,int>.from(jsonDecode(p.getString('marks')??'{}') as Map));notes.addAll(Map<String,String>.from(jsonDecode(p.getString('notes')??'{}') as Map));saved.addAll(p.getStringList('saved')??[]);
+      activity.restore(p.getStringList('activity_chapters')??[],p.getStringList('activity_days')??[],p.getStringList('activity_recent')??[]);
     }catch(e){error='Não foi possível iniciar a biblioteca: $e';}
     if(mounted){setState(()=>loading=false);WidgetsBinding.instance.addPostFrameCallback((_){unawaited(coreTick());unawaited(checkUpdates());});}
   }
@@ -197,14 +245,49 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
       if(mounted){setState(()=>bibles['bpm']=data);message('Bíblia instalada para leitura offline.');}
     }catch(e){message('Falha no download. Tente novamente. $e');}finally{client.close(force:true);if(mounted)setState(()=>downloading=false);}
   }
-  void go(int b,int c,{int v=0}){stopSpeech();update((){bookIndex=b;chapterIndex=c;verseIndex=v;selected.clear();tab=1;});WidgetsBinding.instance.addPostFrameCallback((_){if(v==0&&scroll.hasClients){scroll.jumpTo(0);}else if(anchor.currentContext!=null){Scrollable.ensureVisible(anchor.currentContext!,alignment:.08);}});}
+  void go(int b,int c,{int v=0}){stopSpeech();update((){bookIndex=b;chapterIndex=c;verseIndex=v;selected.clear();tab=1;});recordVisit();WidgetsBinding.instance.addPostFrameCallback((_){if(v==0&&scroll.hasClients){scroll.jumpTo(0);}else if(anchor.currentContext!=null){Scrollable.ensureVisible(anchor.currentContext!,alignment:.08);}});}
   void step(int delta){var b=bookIndex,c=chapterIndex+delta;if(c<0){if(b==0)return;b--;c=bible.books[b].chapters.length-1;}else if(c>=book.chapters.length){if(b==bible.books.length-1)return;b++;c=0;}go(b,c);}
   void switchVersion(String id){if(!bibles.containsKey(id))return;stopSpeech();final code=book.code;final old=chapterIndex;final oldVerse=chapter.verses[verseIndex.clamp(0,chapter.verses.length-1).toInt()].number;final previous=version;update((){version=id;bookIndex=bible.books.indexWhere((b)=>b.code==code);if(bookIndex<0)bookIndex=0;chapterIndex=old.clamp(0,book.chapters.length-1).toInt();final match=chapter.verses.indexWhere((v)=>v.number==oldVerse);verseIndex=match<0?0:match;if(compareId==id)compareId=previous;selected.clear();});WidgetsBinding.instance.addPostFrameCallback((_){if(mounted&&anchor.currentContext!=null)Scrollable.ensureVisible(anchor.currentContext!,alignment:.08);});}
   void stopSpeech(){dragAudioPosition=null;geminiReader?.stop();speechToken++;unawaited(tts.stop());if(mounted&&speaking)setState(()=>speaking=false);}
   Future<void> speak(List<Verse> verses) async {if(speaking){stopSpeech();return;}geminiReader?.stop();final token=++speechToken;setState(()=>speaking=true);try{await tts.setLanguage('pt-BR');await tts.setSpeechRate(0.45);await tts.awaitSpeakCompletion(true);for(final v in verses){if(token!=speechToken)break;await tts.speak(v.text);}}catch(_){message('Narração indisponível. Verifique a voz de português do Android.');}finally{if(mounted&&token==speechToken)setState(()=>speaking=false);}}
-  @override void dispose(){WidgetsBinding.instance.removeObserver(this);updateTimer?.cancel();updates?.dispose();core?.dispose();geminiReader?.removeListener(onGeminiChanged);geminiReader?.dispose();query.dispose();scroll.dispose();unawaited(tts.stop());super.dispose();}
-  @override Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false,title:appName,theme:ThemeData(colorScheme:ColorScheme.fromSeed(seedColor:gold),useMaterial3:true),darkTheme:ThemeData(colorScheme:ColorScheme.fromSeed(seedColor:gold,brightness:Brightness.dark),useMaterial3:true),themeMode:mode=='dark'?ThemeMode.dark:mode=='light'?ThemeMode.light:ThemeMode.system,home:Builder(builder:(ctx){ui=ctx;return loading?const Scaffold(body:Center(child:CircularProgressIndicator())):error!=null?Scaffold(body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Text(error!)))):Scaffold(appBar:AppBar(title:tab==1?InkWell(onTap:chooseBook,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(mainAxisSize:MainAxisSize.min,children:[Flexible(child:Text(reference,style:const TextStyle(fontSize:20))),const Icon(Icons.expand_more,size:19)]),Text(bible.name,style:const TextStyle(fontSize:11))])):Text(['Uai Bíblia','Leitura','Buscar','Salvos'][tab]),actions:[IconButton(tooltip:'Biblioteca',icon:const Icon(Icons.library_books_outlined),onPressed:library),IconButton(tooltip:'Ajustes',icon:const Icon(Icons.settings_outlined),onPressed:settings)]),body:[home,reader,search,savedPage][tab](),bottomNavigationBar:NavigationBar(height:64,selectedIndex:tab,onDestinationSelected:(i){if(i!=1)stopSpeech();setState(()=>tab=i);if(i==0)WidgetsBinding.instance.addPostFrameCallback((_)=>unawaited(coreTick()));},destinations:const [NavigationDestination(icon:Icon(Icons.home_outlined),label:'Início'),NavigationDestination(icon:Icon(Icons.menu_book),label:'Bíblia'),NavigationDestination(icon:Icon(Icons.search),label:'Buscar'),NavigationDestination(icon:Icon(Icons.bookmark_border),label:'Salvos')]));}));
-  Widget home(){final day=bible.find('PSA',23,'1');return ListView(padding:const EdgeInsets.all(16),children:[Card(child:Padding(padding:const EdgeInsets.all(20),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('PARA MEDITAR',style:TextStyle(color:gold,fontSize:12,fontWeight:FontWeight.bold,letterSpacing:1.2)),const SizedBox(height:10),Text(day?.text??'Abra a Bíblia para começar.',style:const TextStyle(fontSize:22,fontFamily:'serif')),const SizedBox(height:8),const Text('Salmos 23:1'),Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:()=>go(bible.books.indexWhere((b)=>b.code=='PSA'),22),icon:const Icon(Icons.arrow_forward),label:const Text('Ler capítulo')))]))),const SizedBox(height:12),ListTile(leading:const Icon(Icons.menu_book),title:const Text('Continue lendo'),subtitle:Text('$reference • ${bible.name}'),trailing:const Icon(Icons.chevron_right),onTap:()=>go(bookIndex,chapterIndex,v:verseIndex)),const Divider(),Wrap(spacing:8,runSpacing:8,children:[ActionChip(avatar:const Icon(Icons.library_books),label:const Text('Traduções'),onPressed:library),ActionChip(avatar:const Icon(Icons.search),label:const Text('Pesquisar'),onPressed:()=>setState(()=>tab=2)),ActionChip(avatar:const Icon(Icons.bookmark_border),label:const Text('Marcações'),onPressed:()=>setState(()=>tab=3)),ActionChip(avatar:const Icon(Icons.info_outline),label:const Text('Sobre e apoio'),onPressed:openAbout)]),const SizedBox(height:20),Text('Leitura offline • ${bible.books.length} livros',style:Theme.of(pageContext).textTheme.bodySmall)]);}
+  @override void dispose(){WidgetsBinding.instance.removeObserver(this);updateTimer?.cancel();dayTimer?.cancel();updates?.dispose();core?.dispose();geminiReader?.removeListener(onGeminiChanged);geminiReader?.dispose();query.dispose();scroll.dispose();unawaited(tts.stop());super.dispose();}
+  @override Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false,title:appName,theme:ThemeData(colorScheme:ColorScheme.fromSeed(seedColor:gold),useMaterial3:true),darkTheme:ThemeData(colorScheme:ColorScheme.fromSeed(seedColor:gold,brightness:Brightness.dark),useMaterial3:true),themeMode:mode=='dark'?ThemeMode.dark:mode=='light'?ThemeMode.light:ThemeMode.system,home:Builder(builder:(ctx){ui=ctx;return loading?const Scaffold(body:Center(child:CircularProgressIndicator())):error!=null?Scaffold(body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Text(error!)))):Scaffold(appBar:AppBar(title:tab==1?InkWell(onTap:chooseBook,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(mainAxisSize:MainAxisSize.min,children:[Flexible(child:Text(reference,style:const TextStyle(fontSize:20))),const Icon(Icons.expand_more,size:19)]),Text(bible.name,style:const TextStyle(fontSize:11))])):Text(['Uai Bíblia','Leitura','Buscar','Salvos'][tab]),actions:[IconButton(tooltip:'Traduções',icon:const Icon(Icons.translate),onPressed:library),IconButton(tooltip:'Ajustes',icon:const Icon(Icons.settings_outlined),onPressed:settings)]),body:[home,reader,search,savedPage][tab](),bottomNavigationBar:NavigationBar(height:64,selectedIndex:tab,onDestinationSelected:(i){if(i!=1)stopSpeech();setState(()=>tab=i);if(i==1)recordVisit();if(i==0)refreshHomeDate();if(i==0)WidgetsBinding.instance.addPostFrameCallback((_)=>unawaited(coreTick()));},destinations:const [NavigationDestination(icon:Icon(Icons.home_outlined),label:'Início'),NavigationDestination(icon:Icon(Icons.menu_book),label:'Bíblia'),NavigationDestination(icon:Icon(Icons.search),label:'Buscar'),NavigationDestination(icon:Icon(Icons.bookmark_border),label:'Salvos')]));}));
+  Widget home(){
+    final randomVisible=shuffledPassage!=null&&shuffledPassage!.text(bible)!=null;
+    final passage=randomVisible?shuffledPassage!:dailyPassage(bible,DateTime.now());
+    final verse=passage.text(bible)!;
+    final id='$version/${passage.id}',label=passage.label(bible);
+    final colors=Theme.of(pageContext).colorScheme;
+    return ListView(padding:const EdgeInsets.fromLTRB(12,8,12,16),children:[
+      Card(child:Padding(padding:const EdgeInsets.fromLTRB(14,6,14,8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[Expanded(child:Text(randomVisible?'VERSÍCULO ALEATÓRIO':'VERSÍCULO DO DIA',style:TextStyle(color:colors.primary,fontSize:12,fontWeight:FontWeight.bold,letterSpacing:1))),if(shuffledPassage!=null)IconButton(tooltip:'Voltar ao versículo do dia',onPressed:()=>setState(()=>shuffledPassage=null),icon:const Icon(Icons.today_outlined)),IconButton(tooltip:'Sortear outro versículo',onPressed:shuffleHome,icon:const Icon(Icons.shuffle))]),
+        Text(verse.text,style:const TextStyle(fontSize:22,fontFamily:'serif')),
+        const SizedBox(height:6),Text('$label • ${version.toUpperCase()}',style:Theme.of(pageContext).textTheme.bodySmall),
+        Wrap(alignment:WrapAlignment.spaceBetween,crossAxisAlignment:WrapCrossAlignment.center,children:[
+          IconButton(tooltip:saved.contains(id)?'Remover favorito':'Salvar versículo',onPressed:()=>update((){if(!saved.add(id))saved.remove(id);}),icon:Icon(saved.contains(id)?Icons.bookmark:Icons.bookmark_border)),
+          IconButton(tooltip:'Compartilhar versículo',onPressed:()=>sharePassage(passage,verse),icon:const Icon(Icons.share_outlined)),
+          IconButton(tooltip:'Explicar versículo',onPressed:()=>useAI('$label — ${bible.name}',verse.text),icon:const Icon(Icons.auto_awesome)),
+          TextButton.icon(onPressed:()=>openPassage(passage),icon:const Icon(Icons.arrow_forward,size:18),label:const Text('Ler capítulo')),
+        ]),
+      ]))),
+      ListTile(contentPadding:const EdgeInsets.symmetric(horizontal:8),leading:const Icon(Icons.menu_book),title:const Text('Continue lendo'),subtitle:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('$reference • ${bible.name}'),const SizedBox(height:5),LinearProgressIndicator(value:(chapterIndex+1)/book.chapters.length,minHeight:3),Text('Capítulo ${chapterIndex+1} de ${book.chapters.length}',style:Theme.of(pageContext).textTheme.labelSmall)]),trailing:const Icon(Icons.chevron_right),onTap:()=>go(bookIndex,chapterIndex,v:verseIndex)),
+      const Divider(),Padding(padding:const EdgeInsets.symmetric(vertical:6,horizontal:4),child:Text('Explore a Bíblia',style:Theme.of(pageContext).textTheme.titleMedium)),
+      LayoutBuilder(builder:(ctx,limits)=>GridView.count(crossAxisCount:limits.maxWidth<280?2:3,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),mainAxisSpacing:6,crossAxisSpacing:6,mainAxisExtent:96,children:[
+        homeShortcut(Icons.menu_book,'Antigo Testamento',()=>chooseBook(testament:0)),
+        homeShortcut(Icons.book_outlined,'Novo Testamento',()=>chooseBook(testament:1)),
+        homeShortcut(Icons.shuffle,'Versículo aleatório',shuffleHome),
+        homeShortcut(Icons.history,'Histórico',readingHistory),
+        homeShortcut(Icons.favorite_outline,'Temas bíblicos',exploreThemes),
+      ])),
+      const SizedBox(height:14),Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:Text('Sua atividade',style:Theme.of(pageContext).textTheme.titleMedium)),
+      Card(child:Padding(padding:const EdgeInsets.symmetric(vertical:12,horizontal:4),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        homeStat(activity.chapters.length,'Capítulos abertos'),homeStat(activity.days.length,'Dias de leitura'),homeStat(saved.length,'Versículos salvos'),
+      ]))),
+      const SizedBox(height:6),Text('Leitura offline • ${bible.books.length} livros',style:Theme.of(pageContext).textTheme.bodySmall),
+    ]);
+  }
+  Widget homeShortcut(IconData icon,String label,VoidCallback onTap)=>Card(margin:EdgeInsets.zero,clipBehavior:Clip.antiAlias,child:InkWell(onTap:onTap,child:Padding(padding:const EdgeInsets.symmetric(horizontal:4,vertical:4),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(icon,color:Theme.of(pageContext).colorScheme.primary),const SizedBox(height:4),Flexible(child:Text(label,textAlign:TextAlign.center,style:Theme.of(pageContext).textTheme.labelMedium))])))));
+  Widget homeStat(int count,String label)=>Expanded(child:Column(children:[Text('$count',style:Theme.of(pageContext).textTheme.titleLarge?.copyWith(color:Theme.of(pageContext).colorScheme.primary)),Text(label,textAlign:TextAlign.center,style:Theme.of(pageContext).textTheme.labelSmall)]));
   Widget reader(){final dark=paper=='dark';final bg=dark?const Color(0xff171a1d):paper=='sepia'?const Color(0xfffaf5e8):Colors.white;final fg=dark?const Color(0xffe8e5df):const Color(0xff29251f);final other=bibles[alternateId];return Column(children:[ReaderToolbar(active:{if(speaking)'Offline',if(geminiActive)'Gemini',if(compare)'Comparar'},actions:[
     VerseAction(Icons.translate,'Versão','Escolher tradução: ${bible.name}',()=>unawaited(library())),
     VerseAction(speaking?Icons.stop_circle_outlined:Icons.headphones,'Offline',speaking?'Parar voz offline':'Ouvir capítulo offline',()=>unawaited(speak(chapter.verses))),
@@ -232,7 +315,9 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
       ])));
     }));
   }
-  Future<void> chooseBook() async {final chosen=await showModalBottomSheet<int>(context:pageContext,isScrollControlled:true,builder:(ctx)=>FractionallySizedBox(heightFactor:.85,child:Column(children:[const Padding(padding:EdgeInsets.all(16),child:Text('Escolha o livro',style:TextStyle(fontSize:20,fontWeight:FontWeight.bold))),Expanded(child:ListView.builder(itemCount:bible.books.length,itemBuilder:(c,i)=>Column(children:[if(i==0||i==39)Padding(padding:const EdgeInsets.all(10),child:Text(i==0?'ANTIGO TESTAMENTO':'NOVO TESTAMENTO',style:const TextStyle(color:gold,fontWeight:FontWeight.bold))),ListTile(title:Text(bible.books[i].name),trailing:Text('${bible.books[i].chapters.length} cap.'),selected:i==bookIndex,onTap:()=>Navigator.pop(ctx,i))])))])));if(chosen==null||!mounted)return;final c=await showModalBottomSheet<int>(context:pageContext,isScrollControlled:true,builder:(ctx)=>FractionallySizedBox(heightFactor:.65,child:Column(children:[Padding(padding:const EdgeInsets.all(16),child:Text(bible.books[chosen].name,style:const TextStyle(fontSize:20))),Expanded(child:GridView.builder(padding:const EdgeInsets.all(12),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:6,crossAxisSpacing:6,mainAxisSpacing:6),itemCount:bible.books[chosen].chapters.length,itemBuilder:(ctx,i)=>OutlinedButton(style:OutlinedButton.styleFrom(padding:EdgeInsets.zero),onPressed:()=>Navigator.pop(ctx,i),child:Text('${i+1}'))))])));if(c!=null&&mounted)go(chosen,c);}
+  Future<void> chooseBook({int? testament}) async {
+    final indices=List<int>.generate(bible.books.length,(i)=>i).where((i)=>testament==null||(testament==0?i<39:i>=39)).toList();
+    final chosen=await showModalBottomSheet<int>(context:pageContext,isScrollControlled:true,builder:(ctx)=>FractionallySizedBox(heightFactor:.85,child:Column(children:[Padding(padding:const EdgeInsets.all(16),child:Text(testament==0?'Antigo Testamento':testament==1?'Novo Testamento':'Escolha o livro',style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold))),Expanded(child:ListView.builder(itemCount:indices.length,itemBuilder:(c,index){final i=indices[index];return Column(children:[if(testament==null&&(i==0||i==39))Padding(padding:const EdgeInsets.all(10),child:Text(i==0?'ANTIGO TESTAMENTO':'NOVO TESTAMENTO',style:const TextStyle(color:gold,fontWeight:FontWeight.bold))),ListTile(title:Text(bible.books[i].name),trailing:Text('${bible.books[i].chapters.length} cap.'),selected:i==bookIndex,onTap:()=>Navigator.pop(ctx,i))]);}))])));if(chosen==null||!mounted)return;final c=await showModalBottomSheet<int>(context:pageContext,isScrollControlled:true,builder:(ctx)=>FractionallySizedBox(heightFactor:.65,child:Column(children:[Padding(padding:const EdgeInsets.all(16),child:Text(bible.books[chosen].name,style:const TextStyle(fontSize:20))),Expanded(child:GridView.builder(padding:const EdgeInsets.all(12),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:6,crossAxisSpacing:6,mainAxisSpacing:6),itemCount:bible.books[chosen].chapters.length,itemBuilder:(ctx,i)=>OutlinedButton(style:OutlinedButton.styleFrom(padding:EdgeInsets.zero),onPressed:()=>Navigator.pop(ctx,i),child:Text('${i+1}'))))])));if(c!=null&&mounted)go(chosen,c);}
   Future<void> verseActions(List<Verse> verses) async {
     final ids = verses.map(key).toList();
     final text = verses.map((v) => v.text).join('\n');
