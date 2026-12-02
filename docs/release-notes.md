@@ -1,6 +1,8 @@
-## Uai Bíblia 0.1.0-alpha.18
+## Uai Bíblia 0.1.0-alpha.19
 
-### Correções
-- Corrigido erro de sintaxe nos atalhos da tela inicial que impedia a análise Dart na alpha.17.
-- Reorganizado o componente de atalho em uma estrutura legível, sem mudança visual ou funcional.
-- Preservados os planos de leitura, metas, devocional e demais recursos existentes.
+### Novidades
+- Central Salvos com filtros por favoritos, anotações e destaques por cor, além de pesquisa local.
+- Pastas de favoritos com criação, renomeação, múltiplas associações e exclusão sem apagar os versículos salvos.
+- Editor de anotações com referência, texto bíblico, privacidade local e confirmação antes de excluir notas.
+- Busca offline por frase, palavras completas, referência, intervalo, livro e testamento, com contagem e páginas adicionais.
+- Preservados os registros existentes, as traduções, os planos de leitura e o Gemini.

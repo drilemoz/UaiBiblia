@@ -2,8 +2,8 @@ import 'dart:convert';
 
 const appId = 'br.com.uai.uai_biblia';
 const appName = 'Uai Bíblia';
-const sourceVersion = '0.1.0-alpha.18';
-const sourceBuild = 18;
+const sourceVersion = '0.1.0-alpha.19';
+const sourceBuild = 19;
 const portal = 'https://alsistemas.iguatama.online';
 const developerSite = 'https://adriedsonlemos.vercel.app';
 const developerName = 'Adriedson Lemos';

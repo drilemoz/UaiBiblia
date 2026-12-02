@@ -1,4 +1,4 @@
-# Uai Bíblia — 0.1.0-alpha.18
+# Uai Bíblia — 0.1.0-alpha.19
 
 Leitor bíblico Android em Flutter. App ID: `br.com.uai.uai_biblia`. Android compile/target 36, min 24. Flutter 3.50.0, Java 17.
 
@@ -151,3 +151,11 @@ Validação local da alpha.11: 13 testes Python aprovados; estrutura dos delimit
 - Logs do release 17: três erros em `lib/main.dart:333` (`expected_token` e dois `expected_class_member`), provocados por um parêntese excedente no método `homeShortcut`. As 14 informações de depreciação não são fatais.
 - Reescrito somente o método em formato multilinha, preservando os widgets e parâmetros. Os planos de leitura e demais funcionalidades da alpha.17 permanecem intactos.
 - Versão `0.1.0-alpha.18+18`. Workflow, dependências, assinatura, SDK 36 e quatro APKs preservados. Testes Python e verificações estáticas locais; Flutter analyze, Flutter test e compilação ainda dependem do CI.
+
+## Alpha.19 — estudo e pesquisa offline
+- Em Salvos, filtre Todos, Favoritos, Anotações e Destaques; busque por texto ou nota e selecione a cor dos destaques. O menu de cada registro permite editar notas ou remover separadamente o favorito, destaque e anotação.
+- Em Favoritos, crie, renomeie e exclua pastas; pelo menu de versículo ou registro, adicione a uma ou várias pastas (uma seleção por operação). Retirar de uma pasta não remove o favorito; excluir pasta mantém os registros. Remover favorito limpa suas associações de pasta.
+- Anotações permanecem associadas à tradução e referência originais. A edição em lote alerta sobre notas diferentes; a exclusão requer confirmação. Não há envio de notas à IA nem sincronização remota.
+- Busca por frase ou todas as palavras completas, com acentos ignorados, filtros por testamento/livro, referência por nome ou código do livro (ex.: João 3:16, JHN 3:16-17) e 200 resultados iniciais, expansíveis. Cache da última consulta e debounce de 300 ms evitam buscas redundantes. A busca percorre a tradução ativa localmente; a precisão depende da numeração da edição.
+- A organização usa `study_folders_v1` (JSON schema 1) separado de `saved`, `marks` e `notes`. Não reescreve o formato dos registros legados; dados inválidos de pastas são ignorados. Sem dependência nova.
+- Seis testes Dart de lógica preparados em `test/study_library_test.dart`. Testes Python e verificações estáticas executados localmente; análise Dart, testes Flutter, compilação e validação visual em aparelho dependem do CI.

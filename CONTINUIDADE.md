@@ -1,6 +1,13 @@
 # Uai Bíblia — continuidade
 
-Base: `0.1.0-alpha.17+17`. Versão atual: `0.1.0-alpha.18+18` (CI usa o número da execução como build Android). Flutter/Dart, Android/Kotlin, ID `br.com.uai.uai_biblia`, SDK 36. Preservado o workflow único e os APKs universal, ARM 32/64 e x86_64.
+Base: `0.1.0-alpha.18+18`. Versão atual: `0.1.0-alpha.19+19` (CI usa o número da execução como build Android). Flutter/Dart, Android/Kotlin, ID `br.com.uai.uai_biblia`, SDK 36. Preservado o workflow único e os APKs universal, ARM 32/64 e x86_64.
+
+## Alpha.19
+- `lib/study_library.dart`: organização adicional de favoritos em pastas, resolução de registros e mecanismo de pesquisa local com filtros e cache da última consulta.
+- `lib/main.dart`: central Salvos com categorias, filtros de texto e cor, operações independentes, menu de pastas e editor de notas com confirmação de exclusão. Busca com debounce de 300 ms, referência/intervalo, frase/palavras, escopo e paginação de 200.
+- Preservados os dados legados em `saved`, `marks` e `notes`; novo JSON `study_folders_v1` schema 1. Remover pasta ou vínculo não apaga registros. Registros de traduções ausentes continuam visíveis e editáveis quando aplicável. Sem sincronização ou dependências novas.
+- `test/study_library_test.dart`: seis cenários preparados. Testes Python e verificações estáticas locais; Flutter analyze, Flutter test e geração de APK dependem de nova execução. Não recebemos confirmação do CI da alpha.18.
+- Próximas melhorias sugeridas: exportação/importação local de dados de estudo, revisão de desempenho em aparelho e melhorias de acessibilidade.
 
 ## Alpha.18
 - Release 17: SDK 36, assinatura, traduções e dependências aprovados. Análise Dart interrompida por três erros de sintaxe em `lib/main.dart:333`; testes Flutter e build não iniciados.
