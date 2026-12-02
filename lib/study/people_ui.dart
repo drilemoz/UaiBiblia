@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../bible.dart';
 import '../home_content.dart';
 import 'people.dart';
+import 'atlas.dart';
+import 'atlas_ui.dart';
 
 class StudyRequest {
   const StudyRequest.read(this.reference) : person = null;
@@ -122,6 +124,7 @@ class PersonPage extends StatelessWidget {
   final BiblicalPerson person;
   @override
   Widget build(BuildContext context) {
+    final places = findAtlasPlaces('', personId: person.id);
     final links = linksFor(person.id);
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(appBar: AppBar(title: Text(person.name)), body: ListView(padding: const EdgeInsets.all(12), children: [
@@ -143,6 +146,10 @@ class PersonPage extends StatelessWidget {
         const SizedBox(height: 8), Text('Relatos genealógicos', style: Theme.of(context).textTheme.titleMedium),
         for (final matthew in [true,false]) ListTile(leading: const Icon(Icons.menu_book_outlined), title: Text(matthew ? 'Mateus 1:1–17' : 'Lucas 3:23–38'),
           onTap: () => _next(context, LineagePage(bible: bible, matthew: matthew))),
+      ],
+      if (places.isNotEmpty) ...[
+        const SizedBox(height: 8), Text('Locais relacionados', style: Theme.of(context).textTheme.titleMedium),
+        for (final place in places) atlasPlaceTile(context, bible, place),
       ],
       const SizedBox(height: 8), Text('Catálogo parcial • consulte as passagens para o contexto completo.', style: Theme.of(context).textTheme.bodySmall),
     ]));

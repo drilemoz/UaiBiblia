@@ -1,6 +1,18 @@
 # Uai Bíblia — continuidade
 
-Base: `0.1.0-alpha.23+23`. Versão atual: `0.1.0-alpha.24+24` (CI usa o número da execução como build Android). Flutter/Dart, Android/Kotlin, ID `br.com.uai.uai_biblia`, SDK 36. Preservado o workflow único e os APKs universal, ARM 32/64 e x86_64.
+Base: `0.1.0-alpha.25+25`. Versão atual: `0.1.0-alpha.26+26` (CI usa o número da execução como build Android). Flutter/Dart, Android/Kotlin, ID `br.com.uai.uai_biblia`, SDK 36. Preservado o workflow único e os APKs universal, ARM 32/64 e x86_64.
+
+## Alpha.26 — atlas bíblico
+- `lib/study/atlas.dart`: 34 locais, 25 marcadores, seis viagens e 25 etapas; referências estáveis e vínculos aos catálogos existentes.
+- `lib/study/atlas_ui.dart` e `atlas_land.dart`: abas, pesquisa, filtros, fichas, mapa offline com costa simplificada (Natural Earth, domínio público), zoom e lista acessível dos marcadores. Regiões extensas e locais incertos ficam sem ponto; não há rotas reconstruídas.
+- `lib/main.dart`, `people_ui.dart`, `timeline_ui.dart`: atalho inicial, navegação bidirecional e propagação das solicitações de leitura e Gemini através das rotas de estudo.
+- `test/atlas_test.dart`: cinco testes Flutter acrescentados. Verificação estática de IDs e 13 testes Python passaram; Flutter SDK indisponível, testes Flutter e APK aguardam CI. Coordenadas e descrições são aproximadas e não passaram por revisão histórico-arqueológica independente. Mantida a correção de insets da Alpha.25.
+
+## Alpha.25 — cronologia e insets Android
+- `lib/system_window.dart`: SafeArea acima do Navigator via MaterialApp.builder, consumindo as margens do sistema uma única vez e preservando viewInsets do teclado. Área externa usa fundo do tema e ícones de sistema com contraste.
+- `lib/study/timeline.dart` e `timeline_ui.dart`: 36 acontecimentos em oito períodos, busca offline, filtros, detalhes, referências e navegação para personagens. Não atribui datas absolutas nem pretende resolver divergências cronológicas.
+- `lib/main.dart`: atalho em Explore a Bíblia e tratamento compartilhado de solicitações de leitura/explicação dos módulos de estudo.
+- Testes novos em `test/system_window_test.dart` e `test/timeline_test.dart`. SDK Flutter indisponível localmente; testes Flutter, compilação e teste visual no Android 16 pendentes. SDK 36, dependências, catálogo, ID e workflow preservados.
 
 ## Alpha.24 — correções da execução 22 do CI
 - 79 testes Flutter aprovados, dois falharam na execução anterior. O APK não foi gerado.

@@ -1,3 +1,32 @@
+## Uai Bíblia 0.1.0-alpha.26
+
+### Novidades
+- Atlas bíblico offline: 34 locais, 25 marcadores aproximados e seis viagens com 25 etapas selecionadas.
+- Abas Locais, Mapa e Viagens; busca por nomes, grafias, regiões, personagens e acontecimentos, com filtro de tipo.
+- Mapa esquemático interativo com contorno geográfico simplificado Natural Earth, filtro regional, ampliação e restauração; sem fronteiras históricas ou políticas.
+- Fichas com referências na tradução instalada e navegação bidirecional entre atlas, personagens e cronologia.
+- Locais de identificação incerta e regiões extensas não recebem marcador pontual; as viagens não pretendem reconstruir rotas exatas.
+- Mantidas as margens globais do Android, funcionalidades, SDK 36, identificador, dependências e workflow.
+
+## Uai Bíblia 0.1.0-alpha.25
+
+### Novidades
+- Cronologia bíblica offline com 36 acontecimentos em oito períodos, busca e filtros por testamento e período.
+- Acontecimentos com resumo, referência na tradução instalada e vínculos aos personagens do catálogo quando disponíveis.
+- Sequência narrativa aproximada, sem datas históricas não verificadas.
+
+### Correções
+- Proteção global das áreas de sistema do Android, incluindo telas, navegação interna, diálogos e painéis modais.
+- Margens respeitadas em todos os lados, com adaptação ao teclado e aos temas claro e escuro.
+- Android SDK 36, identificador, workflow, dependências e catálogo preservados.
+
+## Uai Bíblia 0.1.0-alpha.24
+
+### Correções
+- Histórico e sugestões de pesquisa com superfície Material, mantendo o contorno e os efeitos de toque.
+- Teste de navegação dos personagens identifica o resultado pelo ID, sem confundir com o texto do campo.
+- Catálogo e genealogias da Alpha.23 preservados.
+
 ## Uai Bíblia 0.1.0-alpha.23
 
 ### Novidades

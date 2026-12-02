@@ -1,6 +1,12 @@
-# Uai Bíblia — 0.1.0-alpha.24
+# Uai Bíblia — 0.1.0-alpha.26
 
 Leitor bíblico Android em Flutter. App ID: `br.com.uai.uai_biblia`. Android compile/target 36, min 24. Flutter 3.50.0, Java 17.
+
+## Alpha.26 — Atlas bíblico
+Em Início > Explore a Bíblia, abra Atlas bíblico. São 34 locais com fichas, 25 marcadores aproximados e seis viagens selecionadas. O mapa offline usa contornos Natural Earth simplificados e não apresenta fronteiras ou rotas históricas. Fichas de locais, personagens e acontecimentos se interligam. Consulte [documentação](docs/ATLAS.md). Os testes Flutter e o APK ainda precisam ser validados no CI.
+
+## Alpha.25 — Cronologia e áreas de sistema
+Em Início > Explore a Bíblia, abra Cronologia bíblica: 36 acontecimentos organizados em oito períodos, busca, filtros, referências e personagens relacionados. A ordem é narrativa e aproximada, não uma datação histórica. A raiz do Navigator agora respeita as áreas do sistema Android, inclusive em rotas e modais. Testes Flutter e validação visual em dispositivo permanecem pendentes. Veja [documentação](docs/TIMELINE.md).
 
 ## Alpha.24 — Correções do CI
 Corrige a superfície Material do campo de pesquisa e identifica os resultados de personagens por ID estável nos testes. Mantém integralmente o catálogo da Alpha.23. A execução 22 do CI registrou 79 testes aprovados e 2 falhas; a nova execução ainda precisa confirmar as correções.

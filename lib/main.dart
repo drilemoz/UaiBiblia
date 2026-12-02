@@ -17,6 +17,10 @@ import 'study_library.dart';
 import 'search_ui.dart';
 import 'study/people.dart';
 import 'study/people_ui.dart';
+import 'study/timeline_ui.dart';
+import 'study/atlas.dart';
+import 'study/atlas_ui.dart';
+import 'system_window.dart';
 import 'online.dart';
 import 'gemini_reader.dart';
 import 'verse_action_bar.dart';
@@ -349,7 +353,7 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
   void stopSpeech(){dragAudioPosition=null;geminiReader?.stop();speechToken++;unawaited(tts.stop());if(mounted&&speaking)setState(()=>speaking=false);}
   Future<void> speak(List<Verse> verses) async {if(speaking){stopSpeech();return;}geminiReader?.stop();final token=++speechToken;setState(()=>speaking=true);try{await tts.setLanguage('pt-BR');await tts.setSpeechRate(0.45);await tts.awaitSpeakCompletion(true);for(final v in verses){if(token!=speechToken)break;await tts.speak(v.text);}}catch(_){message('Narração indisponível. Verifique a voz de português do Android.');}finally{if(mounted&&token==speechToken)setState(()=>speaking=false);}}
   @override void dispose(){WidgetsBinding.instance.removeObserver(this);updateTimer?.cancel();dayTimer?.cancel();updates?.dispose();core?.dispose();geminiReader?.removeListener(onGeminiChanged);geminiReader?.dispose();searchDebounce?.cancel();studyQueryController.dispose();searchFocus.removeListener(onSearchFocus);searchFocus.dispose();query.dispose();scroll.dispose();unawaited(tts.stop());super.dispose();}
-  @override Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false,title:appName,theme:ThemeData(colorScheme:ColorScheme.fromSeed(seedColor:gold),useMaterial3:true),darkTheme:ThemeData(colorScheme:ColorScheme.fromSeed(seedColor:gold,brightness:Brightness.dark),useMaterial3:true),themeMode:mode=='dark'?ThemeMode.dark:mode=='light'?ThemeMode.light:ThemeMode.system,home:Builder(builder:(ctx){ui=ctx;return loading?const Scaffold(body:Center(child:CircularProgressIndicator())):error!=null?Scaffold(body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Text(error!)))):Scaffold(appBar:AppBar(title:tab==1?InkWell(onTap:chooseBook,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(mainAxisSize:MainAxisSize.min,children:[Flexible(child:Text(reference,style:const TextStyle(fontSize:20))),const Icon(Icons.expand_more,size:19)]),Text(bible.name,style:const TextStyle(fontSize:11))])):Text(['Uai Bíblia','Leitura','Buscar','Salvos'][tab]),actions:[IconButton(tooltip:'Traduções',icon:const Icon(Icons.translate),onPressed:library),IconButton(tooltip:'Ajustes',icon:const Icon(Icons.settings_outlined),onPressed:settings)]),body:[home,reader,search,savedPage][tab](),bottomNavigationBar:NavigationBar(height:64,selectedIndex:tab,onDestinationSelected:(i){if(i!=2)searchFocus.unfocus();if(i!=1)stopSpeech();setState(()=>tab=i);if(i==1)recordVisit();if(i==0)refreshHomeDate();if(i==0)WidgetsBinding.instance.addPostFrameCallback((_)=>unawaited(coreTick()));},destinations:const [NavigationDestination(icon:Icon(Icons.home_outlined),label:'Início'),NavigationDestination(icon:Icon(Icons.menu_book),label:'Bíblia'),NavigationDestination(icon:Icon(Icons.search),label:'Buscar'),NavigationDestination(icon:Icon(Icons.bookmark_border),label:'Salvos')]));}));
+  @override Widget build(BuildContext context)=>MaterialApp(builder: (context, child) => SystemWindow(child: child ?? const SizedBox.shrink()),debugShowCheckedModeBanner:false,title:appName,theme:ThemeData(colorScheme:ColorScheme.fromSeed(seedColor:gold),useMaterial3:true),darkTheme:ThemeData(colorScheme:ColorScheme.fromSeed(seedColor:gold,brightness:Brightness.dark),useMaterial3:true),themeMode:mode=='dark'?ThemeMode.dark:mode=='light'?ThemeMode.light:ThemeMode.system,home:Builder(builder:(ctx){ui=ctx;return loading?const Scaffold(body:Center(child:CircularProgressIndicator())):error!=null?Scaffold(body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Text(error!)))):Scaffold(appBar:AppBar(title:tab==1?InkWell(onTap:chooseBook,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(mainAxisSize:MainAxisSize.min,children:[Flexible(child:Text(reference,style:const TextStyle(fontSize:20))),const Icon(Icons.expand_more,size:19)]),Text(bible.name,style:const TextStyle(fontSize:11))])):Text(['Uai Bíblia','Leitura','Buscar','Salvos'][tab]),actions:[IconButton(tooltip:'Traduções',icon:const Icon(Icons.translate),onPressed:library),IconButton(tooltip:'Ajustes',icon:const Icon(Icons.settings_outlined),onPressed:settings)]),body:[home,reader,search,savedPage][tab](),bottomNavigationBar:NavigationBar(height:64,selectedIndex:tab,onDestinationSelected:(i){if(i!=2)searchFocus.unfocus();if(i!=1)stopSpeech();setState(()=>tab=i);if(i==1)recordVisit();if(i==0)refreshHomeDate();if(i==0)WidgetsBinding.instance.addPostFrameCallback((_)=>unawaited(coreTick()));},destinations:const [NavigationDestination(icon:Icon(Icons.home_outlined),label:'Início'),NavigationDestination(icon:Icon(Icons.menu_book),label:'Bíblia'),NavigationDestination(icon:Icon(Icons.search),label:'Buscar'),NavigationDestination(icon:Icon(Icons.bookmark_border),label:'Salvos')]));}));
   Widget home(){
     final randomVisible=shuffledPassage!=null&&shuffledPassage!.text(bible)!=null;
     final passage=randomVisible?shuffledPassage!:dailyPassage(bible,DateTime.now());
@@ -379,6 +383,8 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
         homeShortcut(Icons.favorite_outline,'Temas bíblicos',exploreThemes),
         homeShortcut(Icons.wb_sunny_outlined,'Devocional',dailyReflection),
         homeShortcut(Icons.account_tree_outlined,'Personagens e genealogias',()=>unawaited(openPeople())),
+        homeShortcut(Icons.timeline,'Cronologia bíblica',()=>unawaited(openTimeline())),
+        homeShortcut(Icons.map_outlined,'Atlas bíblico',()=>unawaited(openAtlas())),
       ])),
       const SizedBox(height:14),Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:Text('Sua atividade',style:Theme.of(pageContext).textTheme.titleMedium)),
       Card(child:Padding(padding:const EdgeInsets.symmetric(vertical:12,horizontal:4),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -391,6 +397,21 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
     searchFocus.unfocus();
     stopSpeech();
     final request = await showPeopleStudy(pageContext, bible, person: person, initialQuery: initialQuery);
+    await handleStudyRequest(request);
+  }
+  Future<void> openTimeline() async {
+    searchFocus.unfocus();
+    stopSpeech();
+    final request = await showTimelineStudy(pageContext, bible);
+    await handleStudyRequest(request);
+  }
+  Future<void> openAtlas({AtlasPlace? place, String initialQuery = ''}) async {
+    searchFocus.unfocus();
+    stopSpeech();
+    final request = await showAtlasStudy(pageContext, bible, place: place, initialQuery: initialQuery);
+    await handleStudyRequest(request);
+  }
+  Future<void> handleStudyRequest(StudyRequest? request) async {
     if (!mounted || request == null) return;
     final ref = request.reference;
     if (ref != null) {
