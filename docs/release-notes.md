@@ -1,7 +1,7 @@
-## Uai Bíblia 0.1.0-alpha.16
+## Uai Bíblia 0.1.0-alpha.17
 
 ### Novidades
-- Tela inicial reorganizada, com traduções no topo e atalhos redundantes removidos.
-- Versículo do dia rotativo e sorteio offline, com salvar, compartilhar, explicar e abrir capítulo.
-- Acesso por testamento, temas bíblicos, histórico local e estatísticas de atividade.
-- Central de apoio compacta, com Pix e contatos em uma linha de ícones.
+- Planos de leitura offline: Bíblia completa, Novo Testamento, Salmos e sete capítulos de fé e esperança.
+- Meta diária ajustável, progresso por plano, sequência de dias e próximas leituras.
+- Confirmação manual de capítulo lido, com opção de desfazer, independente da tradução.
+- Devocional diário com passagem bíblica real e perguntas para reflexão, sem IA ou internet.

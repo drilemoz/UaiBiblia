@@ -9,6 +9,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'bible.dart';
 import 'home_content.dart';
+import 'reading_plan.dart';
+import 'reading_plan_ui.dart';
 import 'online.dart';
 import 'gemini_reader.dart';
 import 'verse_action_bar.dart';
@@ -68,6 +70,45 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
   Timer? updateTimer;
   Timer? dayTimer;
   final activity=ReadingActivity();
+  final readingPlan=ReadingPlan();
+  void persistPlan(){
+    final p=prefs;
+    if(p!=null)unawaited(p.setString('reading_plan_v1',readingPlan.encode()));
+  }
+  void toggleChapterRead(){
+    final id='${book.code}/${chapter.number}';
+    final done=!readingPlan.isDone(id);
+    setState(()=>readingPlan.setDone(id,done,DateTime.now()));
+    persistPlan();
+    message(done?'Leitura confirmada.':'Confirmação removida.');
+  }
+  Future<void> openReadingPlan() async {
+    await showModalBottomSheet<void>(context:pageContext,isScrollControlled:true,showDragHandle:true,builder:(ctx)=>ReadingPlanPanel(plan:readingPlan,bible:bible,label:(id)=>historyItem(id)?.label??id,onChanged:(){if(mounted){setState((){});persistPlan();}},openChapter:(id){final item=historyItem(id);if(item!=null){Navigator.pop(ctx);go(item.b,item.c);}}));
+  }
+  Future<void> dailyReflection() async {
+    final passage=dailyPassage(bible,DateTime.now());
+    final verse=passage.text(bible)!;
+    final label=passage.label(bible);
+    await showModalBottomSheet<void>(context:pageContext,isScrollControlled:true,showDragHandle:true,builder:(ctx)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(16,0,16,16),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Row(children:[const Icon(Icons.wb_sunny_outlined),const SizedBox(width:8),Expanded(child:Text('Devocional diário',style:Theme.of(ctx).textTheme.titleLarge)),IconButton(tooltip:'Fechar',onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close))]),
+      Text(verse.text,style:const TextStyle(fontSize:20,fontFamily:'serif')),const SizedBox(height:6),Text('$label • ${bible.name}'),const Divider(),
+      Text('Para refletir',style:Theme.of(ctx).textTheme.titleMedium),const SizedBox(height:6),
+      const Text('O que esta passagem ensina no seu contexto?\n\nComo posso aplicar esse ensinamento hoje?\n\nReserve um momento para oração ou reflexão.'),
+      const SizedBox(height:12),FilledButton.icon(onPressed:(){Navigator.pop(ctx);openPassage(passage);},icon:const Icon(Icons.menu_book),label:const Text('Ler capítulo')),
+    ]))));
+  }
+  Widget planHomeCard(){
+    final chapters=planChapters(bible,readingPlan.active);
+    final count=readingPlan.count(chapters);
+    final today=readingPlan.today(DateTime.now());
+    final colors=Theme.of(pageContext).colorScheme;
+    return Card(child:InkWell(borderRadius:BorderRadius.circular(12),onTap:openReadingPlan,child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[Icon(Icons.calendar_month_outlined,color:colors.primary),const SizedBox(width:8),const Expanded(child:Text('Plano de leitura',style:TextStyle(fontWeight:FontWeight.w600))),const Icon(Icons.chevron_right)]),
+      const SizedBox(height:5),Text('${planNames[readingPlan.active]} • $count/${chapters.length} capítulos'),
+      const SizedBox(height:6),LinearProgressIndicator(value:chapters.isEmpty?0:count/chapters.length,minHeight:4),
+      const SizedBox(height:8),Row(children:[Expanded(child:Text('Hoje: $today/${readingPlan.goal} capítulos')),if(today>=readingPlan.goal)Icon(Icons.check_circle_outline,color:colors.primary),Text('${readingPlan.streak(DateTime.now())} dias seguidos',style:Theme.of(pageContext).textTheme.labelSmall)]),
+    ]))));
+  }
   final random=Random();
   final recentRandom=<String>[];
   PassageRef? shuffledPassage;
@@ -226,6 +267,7 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
       justified=p.getBool('reader_justified')??false;compareHorizontal=p.getBool('compare_horizontal')??false;compareId=p.getString('compare_id')??'bpm';compare=(p.getBool('compare_enabled')??false)&&alternateId!=null;
       marks.addAll(Map<String,int>.from(jsonDecode(p.getString('marks')??'{}') as Map));notes.addAll(Map<String,String>.from(jsonDecode(p.getString('notes')??'{}') as Map));saved.addAll(p.getStringList('saved')??[]);
       activity.restore(p.getStringList('activity_chapters')??[],p.getStringList('activity_days')??[],p.getStringList('activity_recent')??[]);
+      readingPlan.restore(p.getString('reading_plan_v1'),bibles.values.expand((b)=>planChapters(b,'bible')).toSet());
     }catch(e){error='Não foi possível iniciar a biblioteca: $e';}
     if(mounted){setState(()=>loading=false);WidgetsBinding.instance.addPostFrameCallback((_){unawaited(coreTick());unawaited(checkUpdates());});}
   }
@@ -271,6 +313,7 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
         ]),
       ]))),
       ListTile(contentPadding:const EdgeInsets.symmetric(horizontal:8),leading:const Icon(Icons.menu_book),title:const Text('Continue lendo'),subtitle:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('$reference • ${bible.name}'),const SizedBox(height:5),LinearProgressIndicator(value:(chapterIndex+1)/book.chapters.length,minHeight:3),Text('Capítulo ${chapterIndex+1} de ${book.chapters.length}',style:Theme.of(pageContext).textTheme.labelSmall)]),trailing:const Icon(Icons.chevron_right),onTap:()=>go(bookIndex,chapterIndex,v:verseIndex)),
+      planHomeCard(),
       const Divider(),Padding(padding:const EdgeInsets.symmetric(vertical:6,horizontal:4),child:Text('Explore a Bíblia',style:Theme.of(pageContext).textTheme.titleMedium)),
       LayoutBuilder(builder:(ctx,limits)=>GridView.count(crossAxisCount:limits.maxWidth<280?2:3,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),mainAxisSpacing:6,crossAxisSpacing:6,mainAxisExtent:96,children:[
         homeShortcut(Icons.menu_book,'Antigo Testamento',()=>chooseBook(testament:0)),
@@ -278,6 +321,7 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
         homeShortcut(Icons.shuffle,'Versículo aleatório',shuffleHome),
         homeShortcut(Icons.history,'Histórico',readingHistory),
         homeShortcut(Icons.favorite_outline,'Temas bíblicos',exploreThemes),
+        homeShortcut(Icons.wb_sunny_outlined,'Devocional',dailyReflection),
       ])),
       const SizedBox(height:14),Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:Text('Sua atividade',style:Theme.of(pageContext).textTheme.titleMedium)),
       Card(child:Padding(padding:const EdgeInsets.symmetric(vertical:12,horizontal:4),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -296,7 +340,7 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
     VerseAction(Icons.text_fields,'Texto','Personalizar leitura',()=>unawaited(textSettings())),
     VerseAction(compare?Icons.view_agenda:Icons.view_agenda_outlined,'Comparar','Comparar traduções',()=>unawaited(comparisonSettings())),
     VerseAction(Icons.contrast,'Fundo','Fundo de leitura',()=>update(()=>paper=paper=='sepia'?'dark':paper=='dark'?'light':'sepia')),
-  ]),if(selected.isNotEmpty)Material(color:Theme.of(pageContext).colorScheme.secondaryContainer,child:Row(children:[IconButton(onPressed:()=>setState(selected.clear),icon:const Icon(Icons.close)),Expanded(child:Text('${selected.length} selecionado(s)')),TextButton(onPressed:()=>verseActions(chapter.verses.where((v)=>selected.contains(v.number)).toList()),child:const Text('Ações'))])),Expanded(child:ColoredBox(color:bg,child:GestureDetector(onHorizontalDragEnd:(d){if((d.primaryVelocity??0).abs()>250)step(d.primaryVelocity!<0?1:-1);},child:SingleChildScrollView(key:ValueKey('$version/$bookIndex/$chapterIndex'),controller:scroll,padding:const EdgeInsets.fromLTRB(18,20,18,30),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:List.generate(chapter.verses.length+1,(i){if(i==0)return Padding(padding:const EdgeInsets.only(bottom:18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(book.name.toUpperCase(),style:TextStyle(color:fg.withValues(alpha:.65),fontSize:12,letterSpacing:1.4)),Text('Capítulo ${chapter.number}',style:TextStyle(color:fg,fontSize:30,fontFamily:classic?'serif':null))]));final v=chapter.verses[i-1];final id=key(v);final color=marks[id];final alternate=other?.find(book.code,chapter.number,v.number);return InkWell(key:lastSpokenVerse==v.number?spokenAnchor:i-1==verseIndex?anchor:null,onLongPress:()=>setState(()=>selected.add(v.number)),onTap:(){update(()=>verseIndex=i-1);if(selected.isNotEmpty){setState((){if(!selected.add(v.number))selected.remove(v.number);});}else{verseActions([v]);}},child:Container(margin:const EdgeInsets.only(bottom:5),padding:const EdgeInsets.symmetric(vertical:5,horizontal:5),decoration:BoxDecoration(border:lastSpokenVerse==v.number?Border.all(color:gold,width:1.5):null,color:lastSpokenVerse==v.number?gold.withValues(alpha:.24):selected.contains(v.number)?gold.withValues(alpha:.28):color!=null&&color>=0&&color<highlights.length?highlights[color].withValues(alpha:dark ? .35 : .65):null,borderRadius:BorderRadius.circular(6)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[if(compare&&other!=null)VerseComparison(primary:verseText(v,fg,dark),alternate:Text(alternate?.text??'Sem correspondência exata',textAlign:textAlignment,style:TextStyle(fontSize:font,height:spacing,color:fg,fontFamily:classic?'serif':null)),primaryLabel:version.toUpperCase(),alternateLabel:other.id.toUpperCase(),horizontal:compareHorizontal,color:dark?const Color(0xffe1ba78):gold)else verseText(v,fg,dark),if(saved.contains(id)||notes.containsKey(id))Icon(notes.containsKey(id)?Icons.sticky_note_2_outlined:Icons.bookmark,size:14,color:gold)])));})))))),geminiPlayer(),Row(children:[IconButton(tooltip:'Capítulo anterior',onPressed:bookIndex==0&&chapterIndex==0?null:()=>step(-1),icon:const Icon(Icons.chevron_left)),Expanded(child:Column(mainAxisSize:MainAxisSize.min,children:[Text('Capítulo ${chapter.number} de ${book.chapters.length}',style:const TextStyle(fontSize:12)),LinearProgressIndicator(value:(chapterIndex+1)/book.chapters.length,minHeight:2)])),IconButton(tooltip:'Próximo capítulo',onPressed:bookIndex==bible.books.length-1&&chapterIndex==book.chapters.length-1?null:()=>step(1),icon:const Icon(Icons.chevron_right))])]);}
+  ]),if(selected.isNotEmpty)Material(color:Theme.of(pageContext).colorScheme.secondaryContainer,child:Row(children:[IconButton(onPressed:()=>setState(selected.clear),icon:const Icon(Icons.close)),Expanded(child:Text('${selected.length} selecionado(s)')),TextButton(onPressed:()=>verseActions(chapter.verses.where((v)=>selected.contains(v.number)).toList()),child:const Text('Ações'))])),Expanded(child:ColoredBox(color:bg,child:GestureDetector(onHorizontalDragEnd:(d){if((d.primaryVelocity??0).abs()>250)step(d.primaryVelocity!<0?1:-1);},child:SingleChildScrollView(key:ValueKey('$version/$bookIndex/$chapterIndex'),controller:scroll,padding:const EdgeInsets.fromLTRB(18,20,18,30),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:List.generate(chapter.verses.length+2,(i){if(i==chapter.verses.length+1){final done=readingPlan.isDone('${book.code}/${chapter.number}');return Padding(padding:const EdgeInsets.only(top:12),child:OutlinedButton.icon(style:OutlinedButton.styleFrom(foregroundColor:fg),onPressed:toggleChapterRead,icon:Icon(done?Icons.check_circle:Icons.check_circle_outline),label:Text(done?'Capítulo lido • desfazer':'Marcar capítulo como lido')));}if(i==0)return Padding(padding:const EdgeInsets.only(bottom:18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(book.name.toUpperCase(),style:TextStyle(color:fg.withValues(alpha:.65),fontSize:12,letterSpacing:1.4)),Text('Capítulo ${chapter.number}',style:TextStyle(color:fg,fontSize:30,fontFamily:classic?'serif':null))]));final v=chapter.verses[i-1];final id=key(v);final color=marks[id];final alternate=other?.find(book.code,chapter.number,v.number);return InkWell(key:lastSpokenVerse==v.number?spokenAnchor:i-1==verseIndex?anchor:null,onLongPress:()=>setState(()=>selected.add(v.number)),onTap:(){update(()=>verseIndex=i-1);if(selected.isNotEmpty){setState((){if(!selected.add(v.number))selected.remove(v.number);});}else{verseActions([v]);}},child:Container(margin:const EdgeInsets.only(bottom:5),padding:const EdgeInsets.symmetric(vertical:5,horizontal:5),decoration:BoxDecoration(border:lastSpokenVerse==v.number?Border.all(color:gold,width:1.5):null,color:lastSpokenVerse==v.number?gold.withValues(alpha:.24):selected.contains(v.number)?gold.withValues(alpha:.28):color!=null&&color>=0&&color<highlights.length?highlights[color].withValues(alpha:dark ? .35 : .65):null,borderRadius:BorderRadius.circular(6)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[if(compare&&other!=null)VerseComparison(primary:verseText(v,fg,dark),alternate:Text(alternate?.text??'Sem correspondência exata',textAlign:textAlignment,style:TextStyle(fontSize:font,height:spacing,color:fg,fontFamily:classic?'serif':null)),primaryLabel:version.toUpperCase(),alternateLabel:other.id.toUpperCase(),horizontal:compareHorizontal,color:dark?const Color(0xffe1ba78):gold)else verseText(v,fg,dark),if(saved.contains(id)||notes.containsKey(id))Icon(notes.containsKey(id)?Icons.sticky_note_2_outlined:Icons.bookmark,size:14,color:gold)])));})))))),geminiPlayer(),Row(children:[IconButton(tooltip:'Capítulo anterior',onPressed:bookIndex==0&&chapterIndex==0?null:()=>step(-1),icon:const Icon(Icons.chevron_left)),Expanded(child:Column(mainAxisSize:MainAxisSize.min,children:[Text('Capítulo ${chapter.number} de ${book.chapters.length}',style:const TextStyle(fontSize:12)),LinearProgressIndicator(value:(chapterIndex+1)/book.chapters.length,minHeight:2)])),IconButton(tooltip:'Próximo capítulo',onPressed:bookIndex==bible.books.length-1&&chapterIndex==book.chapters.length-1?null:()=>step(1),icon:const Icon(Icons.chevron_right))])]);}
   Widget verseText(Verse v,Color fg,bool dark)=>Text.rich(TextSpan(style:TextStyle(fontSize:font,height:spacing,color:fg,fontFamily:classic?'serif':null),children:[TextSpan(text:'${v.number}  ',style:TextStyle(color:dark?const Color(0xffe1ba78):gold,fontSize:font*.65,fontWeight:FontWeight.bold)),TextSpan(text:v.text)]),textAlign:textAlignment);
   Future<void> textSettings() async {
     final dark=paper=='dark';

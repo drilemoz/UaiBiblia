@@ -2,8 +2,8 @@ import 'dart:convert';
 
 const appId = 'br.com.uai.uai_biblia';
 const appName = 'Uai Bíblia';
-const sourceVersion = '0.1.0-alpha.16';
-const sourceBuild = 16;
+const sourceVersion = '0.1.0-alpha.17';
+const sourceBuild = 17;
 const portal = 'https://alsistemas.iguatama.online';
 const developerSite = 'https://adriedsonlemos.vercel.app';
 const developerName = 'Adriedson Lemos';
@@ -15,10 +15,10 @@ const whatsappNumber = '+55 37 99874-7642';
 const endpoint = String.fromEnvironment('AL_CORE_ENDPOINT');
 const privacyUrl = String.fromEnvironment('AL_CORE_PRIVACY_URL');
 const localNotes = '''### Novidades
-- Tela inicial reorganizada, com traduções no topo e atalhos redundantes removidos.
-- Versículo do dia rotativo e sorteio offline, com salvar, compartilhar, explicar e abrir capítulo.
-- Acesso por testamento, temas bíblicos, histórico local e estatísticas de atividade.
-- Central de apoio compacta, com Pix e contatos em uma linha de ícones.''';
+- Planos de leitura offline: Bíblia completa, Novo Testamento, Salmos e sete capítulos de fé e esperança.
+- Meta diária ajustável, progresso por plano, sequência de dias e próximas leituras.
+- Confirmação manual de capítulo lido, com opção de desfazer, independente da tradução.
+- Devocional diário com passagem bíblica real e perguntas para reflexão, sem IA ou internet.''';
 
 bool safeHttps(String? value) {
   if (value == null || value.length > 2048 || RegExp(r'[\s\\]').hasMatch(value)) return false;

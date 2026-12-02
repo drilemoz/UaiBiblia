@@ -1,4 +1,4 @@
-# Uai Bíblia — 0.1.0-alpha.16
+# Uai Bíblia — 0.1.0-alpha.17
 
 Leitor bíblico Android em Flutter. App ID: `br.com.uai.uai_biblia`. Android compile/target 36, min 24. Flutter 3.50.0, Java 17.
 
@@ -139,3 +139,10 @@ Validação local da alpha.11: 13 testes Python aprovados; estrutura dos delimit
 - Pop-up de apoio compacto com cópia do Pix no cartão e quatro ícones de ação. Dados de pagamento locais preservados.
 - Planos de leitura, metas e devocionais ficam para próxima etapa.
 - Flutter/Android SDK indisponíveis localmente; testes Dart e compilação pendentes.
+
+## Alpha.17 — planos e devocional offline
+- Acesse o cartão Plano de leitura na tela inicial. Selecione um plano e meta de 1 a 10 capítulos por dia (padrão 3), abra a próxima leitura ou consulte todos os capítulos.
+- Marque a leitura no fim do capítulo ou no painel de planos; desfaça quando necessário. O progresso é compartilhado entre planos e traduções, com identificação estável de livro/capítulo. A meta conta capítulos confirmados pela primeira vez no dia, não visitas nem releituras. A sequência considera hoje ou ontem, sem perder a contagem antes da leitura do dia.
+- O devocional reutiliza o versículo diário e perguntas fixas de reflexão. Nenhum texto bíblico ou interpretação gerado por IA, nenhuma nova requisição de rede.
+- Os dados ficam em SharedPreferences (`reading_plan_v1`, schema 1); não há sincronização entre dispositivos. As visitas antigas não são convertidas em leituras confirmadas.
+- Quatro novos testes Dart de lógica preparados; 13 testes Python executados localmente. Flutter analyze, Flutter test e build Android pendentes no CI. SDK 36, workflow e APKs preservados.
