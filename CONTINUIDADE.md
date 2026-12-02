@@ -1,6 +1,19 @@
 # Uai Bíblia — continuidade
 
-Base: `0.1.0-alpha.18+18`. Versão atual: `0.1.0-alpha.19+19` (CI usa o número da execução como build Android). Flutter/Dart, Android/Kotlin, ID `br.com.uai.uai_biblia`, SDK 36. Preservado o workflow único e os APKs universal, ARM 32/64 e x86_64.
+Base: `0.1.0-alpha.20+20`. Versão atual: `0.1.0-alpha.21+21` (CI usa o número da execução como build Android). Flutter/Dart, Android/Kotlin, ID `br.com.uai.uai_biblia`, SDK 36. Preservado o workflow único e os APKs universal, ARM 32/64 e x86_64.
+
+## Alpha.21
+- `lib/study_library.dart`: índice local reutilizável de uma tradução, palavras inteiras, prefixos, frase sem pontuação, qualquer palavra, classificação por correspondências e referência com aliases e intervalos unidos. Mantidos contratos existentes de pastas, favoritos e resolução de IDs.
+- `lib/search_ui.dart`: painel de filtros, sugestões, histórico, cartões de resultados com destaques e menu de ações. `lib/main.dart`: debounce, tradução independente, paginação, histórico local `search_history_v1` (até 12 termos, fora do backup), ações e abertura do capítulo na tradução correta.
+- `test/search_test.dart`: sete cenários novos. `docs/SEARCH.md`: regras, privacidade e validação. SDK 36, dependências, integração nativa e workflow preservados. Primeira indexação síncrona; classificação lexical, sem IA. Sem confirmação de build da alpha.20. Flutter analyze/test e APK pendentes no CI.
+- Próximas etapas: confirmar CI e testar busca em aparelho de baixo desempenho; considerar indexação em isolate se as medições justificarem.
+
+## Alpha.20
+- `lib/backup.dart`: contrato JSON v1, lista explícita de campos, validação de tipos/limites, prévia e gravação com diário local de recuperação de melhor esforço.
+- `lib/backup_ui.dart`: painel exclusivo com exportação, importação, confirmação e informações de privacidade. `native/MainActivity.kt`: seletor Android Storage Access Framework, leitura/gravação em thread, limite 4 MiB, cancelamento sem modificar dados.
+- `lib/main.dart`: acesso em Ajustes, recarga dos registros e preferências, bloqueio de avisos concorrentes e recuperação de importação interrompida ao iniciar.
+- `test/backup_test.dart`: cinco cenários novos. SDK 36, workflow e dependências preservados. Testes Flutter/Android pendentes; não recebemos confirmação de build da alpha.19.
+- Próximas etapas: validar CI e fluxo em aparelho, considerar mesclagem de backups, criptografia opcional e acessibilidade.
 
 ## Alpha.19
 - `lib/study_library.dart`: organização adicional de favoritos em pastas, resolução de registros e mecanismo de pesquisa local com filtros e cache da última consulta.

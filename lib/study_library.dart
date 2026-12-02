@@ -85,61 +85,198 @@ class StudyEntry {
 }
 
 enum SearchScope { all, old, newTestament, book }
-enum SearchMode { phrase, words }
+enum SearchMode { phrase, words, any, prefix }
+enum SearchOrder { canonical, relevance }
 String searchNormalize(String value) => normalize(value).trim().replaceAll(RegExp(r'\s+'), ' ');
 
-/// A single cached scan per query/filter/translation, not per widget rebuild.
+final _searchTokens = RegExp(r'[a-z0-9]+');
+List<String> searchWords(String value) => _searchTokens.allMatches(normalize(value))
+    .map((match) => match.group(0)!).toList(growable: false);
+String _phrase(String value) => searchWords(value).join(' ');
+
+// Portuguese aliases, plus the canonical USFM code and installed book name.
+const _aliases = <String, String>{
+  'GEN':'gn ge gen', 'EXO':'ex exo', 'LEV':'lv lev', 'NUM':'nm num',
+  'DEU':'dt deu', 'JOS':'js jos', 'JDG':'jz juizes', 'RUT':'rt rut',
+  '1SA':'1sm 1sa', '2SA':'2sm 2sa', '1KI':'1rs 1re', '2KI':'2rs 2re',
+  '1CH':'1cr', '2CH':'2cr', 'EZR':'ed edr', 'NEH':'ne nee', 'EST':'et est',
+  'JOB':'job', 'PSA':'sl sal salmo', 'PRO':'pv pr prov', 'ECC':'ec ecl',
+  'SNG':'ct cant cantares', 'ISA':'is isa', 'JER':'jr jer', 'LAM':'lm lam',
+  'EZK':'ez eze', 'DAN':'dn dan', 'HOS':'os ose', 'JOL':'jl joel', 'AMO':'am amo',
+  'OBA':'ob abd', 'JON':'jn jon', 'MIC':'mq miq', 'NAM':'na nau',
+  'HAB':'hc hab', 'ZEP':'sf sof', 'HAG':'ag age', 'ZEC':'zc zac', 'MAL':'ml mal',
+  'MAT':'mt mat', 'MRK':'mc mar', 'LUK':'lc luc', 'JHN':'jo joo', 'ACT':'at ato',
+  'ROM':'rm rom', '1CO':'1co 1cor', '2CO':'2co 2cor', 'GAL':'gl gal',
+  'EPH':'ef efe', 'PHP':'fp fl filip', 'COL':'cl col', '1TH':'1ts 1tes',
+  '2TH':'2ts 2tes', '1TI':'1tm 1tim', '2TI':'2tm 2tim', 'TIT':'tt tit',
+  'PHM':'fm flm', 'HEB':'hb heb', 'JAS':'tg tia', '1PE':'1pe 1ped',
+  '2PE':'2pe 2ped', '1JN':'1jo 1joo', '2JN':'2jo 2joo', '3JN':'3jo 3joo',
+  'JUD':'jd jud', 'REV':'ap apo',
+};
+
+String _bookKey(String value) => searchWords(value).join();
+Book? _referenceBook(Bible bible, String raw) {
+  final name = raw.trim().toLowerCase();
+  final key = _bookKey(raw);
+  // "Jo" conventionally abbreviates João; the accented Jó is Job.
+  if (key == 'jo') {
+    final code = name.replaceAll('.', '') == 'jó' ? 'JOB' : 'JHN';
+    for (final book in bible.books) { if (book.code == code) return book; }
+    return null;
+  }
+  for (final book in bible.books) {
+    if (_bookKey(book.name) == key || book.code.toLowerCase() == key) return book;
+  }
+  for (final book in bible.books) {
+    if ((_aliases[book.code] ?? '').split(' ').contains(key) && key.isNotEmpty) return book;
+  }
+  return null;
+}
+
+class _ReferenceQuery {
+  const _ReferenceQuery(this.book, this.chapter, this.first, this.last);
+  final Book book;
+  final int? chapter, first, last;
+  static _ReferenceQuery? parse(Bible bible, String query) {
+    final match = RegExp(r'^(.+?)\s*(\d+)(?:\s*[:.,]\s*(\d+)(?:\s*[-–—]\s*(\d+))?)?$').firstMatch(query);
+    if (match != null) {
+      final book = _referenceBook(bible, match.group(1)!);
+      if (book != null) {
+        final first = int.tryParse(match.group(3) ?? '');
+        return _ReferenceQuery(book, int.tryParse(match.group(2)!), first,
+          int.tryParse(match.group(4) ?? '') ?? first);
+      }
+    }
+    // Full book names (not short aliases) may also open the whole book.
+    for (final book in bible.books) {
+      if (_bookKey(query) == _bookKey(book.name) &&
+          (_bookKey(query) != 'jo' || query.toLowerCase() == 'jó')) {
+        return _ReferenceQuery(book, null, null, null);
+      }
+    }
+    return null;
+  }
+  bool includes(String verse) {
+    final start = first, end = last;
+    if (start == null || end == null) return true;
+    if (start < 1 || end < start) return false;
+    final number = RegExp(r'^(\d+)(?:[-–](\d+))?[a-z]?$').firstMatch(verse);
+    if (number == null) return false;
+    final a = int.parse(number.group(1)!);
+    final b = int.tryParse(number.group(2) ?? '') ?? a;
+    return a <= end && b >= start;
+  }
+}
+
+class _IndexedVerse {
+  _IndexedVerse(this.entry) : text = ' ${_phrase(entry.verse.text)} ';
+  final StudyEntry entry;
+  final String text;
+}
+
+/// Lazy single-translation index and bounded last-query cache. Bible texts
+/// remain untouched; punctuation is treated as a word separator for matching.
 class BibleSearch {
   Bible? _bible;
   String? _key;
+  List<_IndexedVerse> _index = const [];
   List<StudyEntry> _results = const [];
 
   List<StudyEntry> find(Bible bible, String query, SearchScope scope,
-      SearchMode mode, String bookCode) {
-    final term = searchNormalize(query);
-    final key = '${scope.name}/${mode.name}/${scope == SearchScope.book ? bookCode : ''}/$term';
-    if (identical(bible, _bible) && _key == key) return _results;
-    _bible = bible;
-    _key = key;
+      SearchMode mode, String bookCode, {SearchOrder order = SearchOrder.canonical}) {
+    final term = query.trim();
+    if (term.length < 2 || term.length > 160) return const [];
+    if (!identical(bible, _bible)) {
+      _bible = bible;
+      _key = null;
+      _results = const [];
+      _index = [];
+    }
+    final key = '${scope.name}/${mode.name}/${order.name}/$bookCode/$term';
+    if (_key == key) return _results;
+    final ref = _ReferenceQuery.parse(bible, term);
+    bool inScope(int b, Book book) => switch (scope) {
+      SearchScope.all => true,
+      SearchScope.old => b < 39,
+      SearchScope.newTestament => b >= 39,
+      SearchScope.book => book.code == bookCode,
+    };
     final results = <StudyEntry>[];
-    _results = results;
-    if (term.length < 2) return results;
-    final reference = RegExp(r'^(.+?)\s+(\d+)(?:\s*:\s*(\d+)(?:\s*[-–]\s*(\d+))?)?$').firstMatch(term);
-    final referenceBooks = reference == null ? <Book>[] : bible.books.where((b) =>
-        searchNormalize(b.name) == reference.group(1) ||
-        searchNormalize(b.code) == reference.group(1)).toList();
-    final wordPattern = RegExp(r'[a-z0-9]+');
-    final words = wordPattern.allMatches(term).map((m) => m.group(0)!).toSet();
-    for (var b = 0; b < bible.books.length; b++) {
-      final book = bible.books[b];
-      if (scope == SearchScope.old && b >= 39 ||
-          scope == SearchScope.newTestament && b < 39 ||
-          scope == SearchScope.book && book.code != bookCode) continue;
-      if (referenceBooks.isNotEmpty && !referenceBooks.contains(book)) continue;
-      for (var c = 0; c < book.chapters.length; c++) {
-        final chapter = book.chapters[c];
-        if (reference != null && referenceBooks.isNotEmpty && chapter.number != int.tryParse(reference.group(2)!)) continue;
-        for (var v = 0; v < chapter.verses.length; v++) {
-          final verse = chapter.verses[v];
-          bool matches;
-          if (reference != null && referenceBooks.isNotEmpty) {
-            final first = int.tryParse(reference.group(3) ?? '');
-            final last = int.tryParse(reference.group(4) ?? '') ?? first;
-            final number = int.tryParse(verse.number);
-            matches = first == null || (number != null && last != null && number >= first && number <= last);
-          } else {
-            final text = searchNormalize('${book.name} ${chapter.number}:${verse.number} ${verse.text}');
-            if (mode == SearchMode.phrase) {
-              matches = text.contains(term);
-            } else {
-              final tokens = wordPattern.allMatches(text).map((m) => m.group(0)!).toSet();
-              matches = words.isNotEmpty && tokens.containsAll(words);
+    if (ref != null) {
+      // Reference lookup does not require building the full text index.
+      final b = bible.books.indexOf(ref.book);
+      if (inScope(b, ref.book)) {
+        for (var c = 0; c < ref.book.chapters.length; c++) {
+          final chapter = ref.book.chapters[c];
+          if (ref.chapter != null && chapter.number != ref.chapter) continue;
+          for (var v = 0; v < chapter.verses.length; v++) {
+            if (ref.includes(chapter.verses[v].number)) {
+              results.add(_entry(bible, b, c, v));
             }
           }
-          if (matches) results.add(StudyEntry('${bible.id}/${book.code}/${chapter.number}/${verse.number}', bible, b, c, v));
         }
       }
+    } else {
+      final words = searchWords(term).toSet();
+      if (words.isNotEmpty) {
+        if (_index.isEmpty) {
+          for (var b = 0; b < bible.books.length; b++) {
+            for (var c = 0; c < bible.books[b].chapters.length; c++) {
+              for (var v = 0; v < bible.books[b].chapters[c].verses.length; v++) {
+                _index.add(_IndexedVerse(_entry(bible, b, c, v)));
+              }
+            }
+          }
+        }
+        final phrase = ' ${_phrase(term)} ';
+        final needles = words.map((word) => ' $word ').toList(growable: false);
+        final ranked = <({StudyEntry entry, int score, int position})>[];
+        for (var i = 0; i < _index.length; i++) {
+          final row = _index[i];
+          if (!inScope(row.entry.b, bible.books[row.entry.b])) continue;
+          final exact = row.text.contains(phrase);
+          final count = mode == SearchMode.prefix
+              ? words.where((word) => row.text.contains(' $word')).length
+              : needles.where((needle) => row.text.contains(needle)).length;
+          final matches = switch (mode) {
+            SearchMode.phrase => exact,
+            SearchMode.words => count == needles.length,
+            SearchMode.any => count > 0,
+            SearchMode.prefix => count == needles.length,
+          };
+          if (!matches) continue;
+          if (order == SearchOrder.canonical) {
+            results.add(row.entry);
+          } else {
+            ranked.add((entry: row.entry, score: count * 2 + (exact ? 1 : 0), position: i));
+          }
+        }
+        ranked.sort((a, b) {
+          final score = b.score.compareTo(a.score);
+          return score == 0 ? a.position.compareTo(b.position) : score;
+        });
+        results.addAll(ranked.map((row) => row.entry));
+      }
     }
-    return results;
+    _key = key;
+    return _results = List.unmodifiable(results);
+  }
+
+  StudyEntry _entry(Bible bible, int b, int c, int v) {
+    final book = bible.books[b], chapter = bible.books[b].chapters[c];
+    return StudyEntry('${bible.id}/${book.code}/${chapter.number}/${chapter.verses[v].number}', bible, b, c, v);
   }
 }
+
+/// Original string offsets, so accents and punctuation remain unmodified.
+List<({int start, int end})> searchHighlights(String text, String query, {bool prefix = false}) {
+  final words = searchWords(query).toSet();
+  return RegExp(r'[a-zA-ZÀ-ÖØ-öø-ÿ0-9]+').allMatches(text)
+      .where((m) {
+        final token = normalize(m.group(0)!);
+        return prefix ? words.any((word) => token.startsWith(word)) : words.contains(token);
+      })
+      .map((m) => (start: m.start, end: m.end)).toList(growable: false);
+}
+
+bool isBibleReference(Bible bible, String query) => _ReferenceQuery.parse(bible, query.trim()) != null;

@@ -1,8 +1,7 @@
-## Uai Bíblia 0.1.0-alpha.19
+## Uai Bíblia 0.1.0-alpha.21
 
 ### Novidades
-- Central Salvos com filtros por favoritos, anotações e destaques por cor, além de pesquisa local.
-- Pastas de favoritos com criação, renomeação, múltiplas associações e exclusão sem apagar os versículos salvos.
-- Editor de anotações com referência, texto bíblico, privacidade local e confirmação antes de excluir notas.
-- Busca offline por frase, palavras completas, referência, intervalo, livro e testamento, com contagem e páginas adicionais.
-- Preservados os registros existentes, as traduções, os planos de leitura e o Gemini.
+- Pesquisa bíblica offline com índice local reutilizável, abreviações de livros e referências compactas, intervalos e versículos unidos.
+- Filtros em painel exclusivo: tradução instalada, livro ou testamento, frase, todas/qualquer palavra, prefixo e ordem bíblica ou relevância.
+- Destaque dos termos encontrados, histórico local apagável, sugestões e ações de copiar, salvar, compartilhar e explicar nos resultados.
+- Busca com espera de 300 ms, resultados anteriores ocultos durante digitação e paginação de 80 resultados.

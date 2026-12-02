@@ -1,3 +1,20 @@
+## Uai Bíblia 0.1.0-alpha.20
+
+### Novidades
+- Central de backup e restauração nos Ajustes, com seletor de documentos Android, exportação JSON e prévia antes da importação.
+- Preserva favoritos, anotações, destaques, pastas, preferências de leitura e progresso offline.
+- Validação de esquema, tipos e tamanho do arquivo; confirmação explícita de substituição e tentativa de recuperação de gravações interrompidas.
+- A chave Gemini, caches e dados de atualização não são exportados.
+
+## Uai Bíblia 0.1.0-alpha.19
+
+### Novidades
+- Central Salvos com filtros por favoritos, anotações e destaques por cor, além de pesquisa local.
+- Pastas de favoritos com criação, renomeação, múltiplas associações e exclusão sem apagar os versículos salvos.
+- Editor de anotações com referência, texto bíblico, privacidade local e confirmação antes de excluir notas.
+- Busca offline por frase, palavras completas, referência, intervalo, livro e testamento, com contagem e páginas adicionais.
+- Preservados os registros existentes, as traduções, os planos de leitura e o Gemini.
+
 ## Uai Bíblia 0.1.0-alpha.18
 
 ### Correções

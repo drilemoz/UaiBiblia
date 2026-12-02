@@ -1,4 +1,4 @@
-# Uai Bíblia — 0.1.0-alpha.19
+# Uai Bíblia — 0.1.0-alpha.21
 
 Leitor bíblico Android em Flutter. App ID: `br.com.uai.uai_biblia`. Android compile/target 36, min 24. Flutter 3.50.0, Java 17.
 
@@ -159,3 +159,14 @@ Validação local da alpha.11: 13 testes Python aprovados; estrutura dos delimit
 - Busca por frase ou todas as palavras completas, com acentos ignorados, filtros por testamento/livro, referência por nome ou código do livro (ex.: João 3:16, JHN 3:16-17) e 200 resultados iniciais, expansíveis. Cache da última consulta e debounce de 300 ms evitam buscas redundantes. A busca percorre a tradução ativa localmente; a precisão depende da numeração da edição.
 - A organização usa `study_folders_v1` (JSON schema 1) separado de `saved`, `marks` e `notes`. Não reescreve o formato dos registros legados; dados inválidos de pastas são ignorados. Sem dependência nova.
 - Seis testes Dart de lógica preparados em `test/study_library_test.dart`. Testes Python e verificações estáticas executados localmente; análise Dart, testes Flutter, compilação e validação visual em aparelho dependem do CI.
+
+## Alpha.20 — backup e restauração
+Em Ajustes → Backup e restauração, exporte o arquivo JSON para uma pasta de sua escolha. No novo aparelho, instale as traduções desejadas, selecione o arquivo e confira a prévia antes de confirmar. A importação substitui os dados incluídos; exporte os dados atuais primeiro se quiser guardá-los. A restauração recarrega a interface sem reiniciar o app. Sem armazenamento amplo, novas dependências ou envio automático à internet. O JSON não é criptografado; guarde em local seguro. Limite de 4 MiB. Chave Gemini, configurações de modelos Gemini, traduções baixadas, áudios, logs e atualizações não são exportados. A recuperação de falhas é de melhor esforço, não uma transação atômica de disco. Veja `docs/BACKUP.md`.
+
+## Alpha.21 — Pesquisa bíblica aprimorada
+
+- Busca offline por frase, todas/qualquer palavra ou início de palavras; acentos e pontuação não impedem a correspondência. Relevância prioriza quantidade de termos encontrados e a frase completa, com desempate em ordem bíblica (não é busca semântica).
+- Aceita `Jo 3:16`, `Sl 23.1`, `1Co13:4-7` e referências completas. `Jo` significa João; para Jó, digite `Jó` ou `JOB`. Referências respeitam o escopo selecionado e incluem intervalos unidos nas traduções.
+- Painel de filtros, histórico de até 12 consultas efetivamente submetidas ou usadas, sugestões, destaque visual e ações nos resultados. O histórico é local, pode ser apagado e não integra o backup. Apenas a ação explícita de explicar utiliza Gemini.
+- Índice em memória de uma tradução por vez, construído sob demanda na primeira busca textual. Ainda não há medição em aparelhos; a primeira construção é síncrona.
+- `docs/SEARCH.md` descreve o funcionamento e a matriz de testes. Análise Flutter e testes Android aguardam CI.

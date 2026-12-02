@@ -1,0 +1,9 @@
+# Backup de estudos — schema 1
+
+O arquivo UTF-8 JSON tem `schemaVersion: 1`, `appId: br.com.uai.uai_biblia`, `appVersion`, `createdAt` (ISO 8601) e `data`. O limite é 4 MiB. O contrato usa os mesmos nomes e tipos de SharedPreferences de `backupDefaults` em `lib/backup.dart`. Mapas internos de notas, destaques, pastas e plano permanecem strings JSON para compatibilidade com a persistência anterior. Todos os campos conhecidos são obrigatórios; desconhecidos são ignorados, nunca gravados. Uma versão de esquema diferente é recusada.
+
+A importação não executa código nem abre links presentes no arquivo. Valida a estrutura e apresenta contagens antes da confirmação. A substituição inclui favoritos, notas, destaques, pastas, atividade, plano, última posição, tema, aparência, comparação e preferência de avisos opcionais. Registros ligados a traduções ausentes ficam armazenados; instale a tradução para consultá-los. Quando a tradução da posição salva não está instalada, a leitura volta ao primeiro capítulo da BL. Não há mesclagem nesta versão.
+
+Não inclui chave API, credenciais, configurações Gemini, textos bíblicos baixados, áudio, caches, notas de release, histórico de comunicados ou estado do atualizador. O app não envia o backup a nenhum servidor. O seletor Android pode oferecer provedores de armazenamento escolhidos pelo usuário. O JSON não é criptografado; pode conter anotações privadas. Não requer permissões de armazenamento amplo.
+
+O diário local anterior à importação permite tentar reverter escritas parciais no erro ou na próxima inicialização. SharedPreferences não garante durabilidade atômica em desligamento abrupto; mantenha uma cópia externa antes de substituir seus registros. O fluxo nativo depende de Android e precisa de teste em aparelho, inclusive cancelamento, arquivos de provedores distintos e reinicialização durante operação.

@@ -22,6 +22,62 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 class MainActivity : FlutterActivity() {
+    private val backupExport = 4210
+    private val backupImport = 4211
+    private val backupLimit = 4 * 1024 * 1024
+    private var backupResult: MethodChannel.Result? = null
+    private var backupContent: ByteArray? = null
+    @Suppress("DEPRECATION")
+    private fun chooseBackup(export: Boolean, content: String?, name: String?, result: MethodChannel.Result) {
+        check(backupResult == null) { "Outra operação de backup está ativa" }
+        val bytes = if (export) (content ?: error("Backup ausente")).toByteArray(Charsets.UTF_8) else null
+        require(bytes == null || bytes.size <= backupLimit) { "Backup excede 4 MiB" }
+        val intent = Intent(if (export) Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType(if (export) "application/json" else "*/*")
+        if (export) intent.putExtra(Intent.EXTRA_TITLE, name ?: "UaiBiblia.json")
+        backupResult = result
+        backupContent = bytes
+        try { startActivityForResult(intent, if (export) backupExport else backupImport) }
+        catch (e: Exception) { backupResult = null; backupContent = null; throw e }
+    }
+    @Deprecated("Android document picker callback")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != backupExport && requestCode != backupImport) return
+        val result = backupResult ?: return
+        val content = backupContent
+        backupContent = null
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) {
+            backupResult = null
+            result.success(if (requestCode == backupExport) false else null)
+            return
+        }
+        Thread {
+            try {
+                require(uri.scheme == "content") { "Documento inválido" }
+                val value: Any = if (requestCode == backupExport) {
+                    requireNotNull(contentResolver.openOutputStream(uri, "wt")).use { it.write(requireNotNull(content)); it.flush() }
+                    true
+                } else {
+                    val out = java.io.ByteArrayOutputStream()
+                    requireNotNull(contentResolver.openInputStream(uri)).use { input ->
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            require(out.size() + n <= backupLimit) { "Backup excede 4 MiB" }
+                            out.write(buffer, 0, n)
+                        }
+                    }
+                    Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(out.toByteArray())).toString()
+                }
+                runOnUiThread { backupResult = null; result.success(value) }
+            } catch (e: Exception) {
+                runOnUiThread { backupResult = null; result.error("backup", e.message, null) }
+            }
+        }.start()
+    }
     private var player: MediaPlayer? = null
     private var audioState = "idle"
     private var audioDuration = 0
@@ -96,6 +152,8 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "uai_biblia/native").setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
+                    "exportBackup" -> chooseBackup(true, call.argument<String>("content"), call.argument<String>("name"), result)
+                    "importBackup" -> chooseBackup(false, null, null, result)
                     "getKey" -> result.success(readSecret())
                     "setKey" -> { saveSecret(call.argument<String>("value") ?: ""); result.success(null) }
                     "device" -> {

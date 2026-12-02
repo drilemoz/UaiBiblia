@@ -8,10 +8,13 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'bible.dart';
+import 'backup.dart';
+import 'backup_ui.dart';
 import 'home_content.dart';
 import 'reading_plan.dart';
 import 'reading_plan_ui.dart';
 import 'study_library.dart';
+import 'search_ui.dart';
 import 'online.dart';
 import 'gemini_reader.dart';
 import 'verse_action_bar.dart';
@@ -59,7 +62,7 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
     final c=core;
     if(!mounted||c==null||ui==null||loading||error!=null||!foreground)return;
     unawaited(c.refresh());
-    if(coreShowing||centerOpen||tab!=0||speaking||geminiActive||downloading||updates?.busy==true||ModalRoute.of(pageContext)?.isCurrent!=true)return;
+    if(coreShowing||centerOpen||backupOpen||tab!=0||speaking||geminiActive||downloading||updates?.busy==true||ModalRoute.of(pageContext)?.isCurrent!=true)return;
     final n=c.nextNotice();if(n==null)return;
     coreShowing=true;
     try{await showCoreNotice(pageContext,c,coreActions,n);}finally{coreShowing=false;}
@@ -155,9 +158,10 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
 
   bool foreground=true;
   bool centerOpen=false;
+  bool backupOpen=false;
   String? notifiedTag;
   Future<void> openUpdates() async {
-    final manager=updates;if(!mounted||ui==null||manager==null||centerOpen)return;
+    final manager=updates;if(!mounted||ui==null||manager==null||centerOpen||backupOpen)return;
     centerOpen=true;
     try{await Navigator.of(pageContext).push(MaterialPageRoute<void>(builder:(_)=>UpdateCenter(manager:manager)));}
     finally{centerOpen=false;}
@@ -165,14 +169,14 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
   Future<void> checkUpdates() async {
     final manager=updates;if(!mounted||ui==null||loading||error!=null||!foreground||manager==null)return;
     await manager.check();
-    if(!mounted||!foreground||centerOpen)return;
+    if(!mounted||!foreground||centerOpen||backupOpen)return;
     final r=manager.release;
     if(r!=null&&manager.autoCheck&&notifiedTag!=r.tag){
       notifiedTag=r.tag;
       ScaffoldMessenger.of(pageContext).showSnackBar(SnackBar(content:Text(manager.ready?'Atualização pronta para instalar.':'Nova versão disponível.'),action:SnackBarAction(label:'Abrir',onPressed:()=>unawaited(openUpdates()))));
     }
   }
-  @override void didChangeAppLifecycleState(AppLifecycleState state){foreground=state==AppLifecycleState.resumed;if(foreground){refreshHomeDate();if(tab==1)recordVisit();unawaited(coreTick());unawaited(checkUpdates());}}
+  @override void didChangeAppLifecycleState(AppLifecycleState state){foreground=state==AppLifecycleState.resumed;if(foreground){refreshHomeDate();if(tab==1&&!backupOpen)recordVisit();unawaited(coreTick());unawaited(checkUpdates());}}
   GeminiReader? geminiReader;
   String? lastSpokenVerse;
   bool lastGeminiActive=false;
@@ -252,8 +256,12 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
   String? selectedFolder, searchBook;
   int? studyColor;
   SearchScope searchScope = SearchScope.all;
-  SearchMode searchMode = SearchMode.phrase;
-  int searchLimit = 200;
+  SearchMode searchMode = SearchMode.words;
+  SearchOrder searchOrder = SearchOrder.relevance;
+  String? searchTranslation;
+  final searchHistory = <String>[];
+  static const searchPageSize = 80;
+  int searchLimit = searchPageSize;
   Timer? searchDebounce;
   Bible get bible=>bibles[version]!;
   Book get book=>bible.books[bookIndex];
@@ -266,24 +274,57 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
     try {
       prefs=await SharedPreferences.getInstance();
       final p=prefs!;
+      await recoverBackupRestore(p);
       await migrateGeminiDefaults(p);
       geminiReader=GeminiReader(Gemini(p))..addListener(onGeminiChanged);
       await initCore(p);
       updates=UpdateManager(p);unawaited(updates!.init().then((_) async {unawaited(coreTick());await checkUpdates();unawaited(coreTick());}));
       bibles['bl']=Bible.parse(await rootBundle.loadString('assets/bl.json'),expectedId:'bl');
       try{final f=await localBible();if(await f.exists()){bibles['bpm']=Bible.parse(await f.readAsString(),expectedId:'bpm');}}catch(_){/* invalid cache is ignored; download again */}
-      version=p.getString('version')??'bl';if(!bibles.containsKey(version))version='bl';
-      bookIndex=(p.getInt('book')??0).clamp(0,bible.books.length-1).toInt();chapterIndex=(p.getInt('chapter')??0).clamp(0,book.chapters.length-1).toInt();verseIndex=(p.getInt('verse')??0).clamp(0,chapter.verses.length-1).toInt();
+      loadLocalState(p);
+      searchHistory.addAll((p.getStringList('search_history_v1') ?? [])
+        .where((term) => term.trim().length >= 2 && term.length <= 160).take(12));
+    }catch(e){error='Não foi possível iniciar a biblioteca: $e';}
+    if(mounted){setState(()=>loading=false);WidgetsBinding.instance.addPostFrameCallback((_){unawaited(coreTick());unawaited(checkUpdates());});}
+  }
+  void loadLocalState(SharedPreferences p) {
+    marks.clear();notes.clear();saved.clear();studyFolders.folders.clear();
+    activity.chapters.clear();activity.days.clear();activity.recent.clear();
+    readingPlan.completed.clear();readingPlan.active='bible';readingPlan.goal=3;
+      version=p.getString('version')??'bl';final missing=!bibles.containsKey(version);if(missing)version='bl';
+      bookIndex=(missing?0:(p.getInt('book')??0)).clamp(0,bible.books.length-1).toInt();chapterIndex=(missing?0:(p.getInt('chapter')??0)).clamp(0,book.chapters.length-1).toInt();verseIndex=(missing?0:(p.getInt('verse')??0)).clamp(0,chapter.verses.length-1).toInt();
       mode=p.getString('mode')??'system';paper=p.getString('paper')??'sepia';font=(p.getDouble('font')??19).clamp(14,32).toDouble();classic=p.getBool('classic')??true;spacing=(p.getDouble('spacing')??1.55).clamp(1.2,2).toDouble();
       justified=p.getBool('reader_justified')??false;compareHorizontal=p.getBool('compare_horizontal')??false;compareId=p.getString('compare_id')??'bpm';compare=(p.getBool('compare_enabled')??false)&&alternateId!=null;
       marks.addAll(Map<String,int>.from(jsonDecode(p.getString('marks')??'{}') as Map));notes.addAll(Map<String,String>.from(jsonDecode(p.getString('notes')??'{}') as Map));saved.addAll(p.getStringList('saved')??[]);
       studyFolders.restore(p.getString('study_folders_v1'), saved);
       activity.restore(p.getStringList('activity_chapters')??[],p.getStringList('activity_days')??[],p.getStringList('activity_recent')??[]);
       readingPlan.restore(p.getString('reading_plan_v1'),bibles.values.expand((b)=>planChapters(b,'bible')).toSet());
-    }catch(e){error='Não foi possível iniciar a biblioteca: $e';}
-    if(mounted){setState(()=>loading=false);WidgetsBinding.instance.addPostFrameCallback((_){unawaited(coreTick());unawaited(checkUpdates());});}
   }
-  Future<void> persist() async {final p=prefs;if(p==null)return;await Future.wait([p.setString('version',version),p.setInt('book',bookIndex),p.setInt('chapter',chapterIndex),p.setInt('verse',verseIndex),p.setString('mode',mode),p.setString('paper',paper),p.setDouble('font',font),p.setBool('classic',classic),p.setDouble('spacing',spacing),p.setBool('reader_justified',justified),p.setBool('compare_horizontal',compareHorizontal),p.setString('compare_id',compareId),p.setBool('compare_enabled',compare),p.setString('marks',jsonEncode(marks)),p.setString('notes',jsonEncode(notes)),p.setStringList('saved',saved.toList()),p.setString('study_folders_v1',studyFolders.encode())]);}
+  Future<void> openBackup() async {
+    final p=prefs;if(p==null||!mounted||backupOpen)return;
+    backupOpen=true;
+    // A non-dismissible sheet prevents background edits during restore.
+    try {await showModalBottomSheet<void>(context:pageContext,isScrollControlled:true,
+      isDismissible:false,enableDrag:false,showDragHandle:false,
+      builder:(ctx)=>BackupPanel(prefs:p,prepare:() async {
+        await persist(strict:true);
+        final ok=await Future.wait([p.setString('reading_plan_v1',readingPlan.encode()),
+          p.setStringList('activity_chapters',activity.chapters.toList()),
+          p.setStringList('activity_days',activity.days.toList()),
+          p.setStringList('activity_recent',activity.recent.toList())]);
+        if(ok.any((v)=>!v))throw StateError('Falha ao salvar dados locais.');
+      },restored:(){
+        if(!mounted)return;
+        stopSpeech();searchDebounce?.cancel();
+        setState((){loadLocalState(p);selected.clear();selectedFolder=null;tab=0;
+          studyFilter='all';studyColor=null;studyQuery='';studyQueryController.clear();
+          searchTerm='';query.clear();searchBook=null;searchScope=SearchScope.all;
+          searchMode=SearchMode.words;searchOrder=SearchOrder.relevance;searchTranslation=null;
+          searchLimit=searchPageSize;shuffledPassage=null;});
+        core?.emit();
+      }));} finally {backupOpen=false;}
+  }
+  Future<void> persist({bool strict=false}) async {final p=prefs;if(p==null)return;final results=await Future.wait([p.setString('version',version),p.setInt('book',bookIndex),p.setInt('chapter',chapterIndex),p.setInt('verse',verseIndex),p.setString('mode',mode),p.setString('paper',paper),p.setDouble('font',font),p.setBool('classic',classic),p.setDouble('spacing',spacing),p.setBool('reader_justified',justified),p.setBool('compare_horizontal',compareHorizontal),p.setString('compare_id',compareId),p.setBool('compare_enabled',compare),p.setString('marks',jsonEncode(marks)),p.setString('notes',jsonEncode(notes)),p.setStringList('saved',saved.toList()),p.setString('study_folders_v1',studyFolders.encode())]);if(strict&&results.any((v)=>!v))throw StateError('Falha ao salvar dados locais.');}
   void update(VoidCallback f){setState(f);unawaited(persist());}
   // A separate context below MaterialApp is used for modal routes and messages.
   BuildContext? ui;
@@ -629,57 +670,129 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
 
   void changeSearch(String value) {
     searchDebounce?.cancel();
+    // Hide stale results during typing instead of opening the previous query.
+    setState(() {});
     searchDebounce = Timer(const Duration(milliseconds: 300), () {
-      if (mounted) setState(() { searchTerm = value; searchLimit = 200; });
+      if (mounted) setState(() { searchTerm = value; searchLimit = searchPageSize; });
     });
   }
 
+  void rememberSearch(String value) {
+    final term = value.trim();
+    if (term.length < 2 || term.length > 160) return;
+    searchHistory.removeWhere((item) => item.toLowerCase() == term.toLowerCase());
+    searchHistory.insert(0, term);
+    if (searchHistory.length > 12) searchHistory.removeRange(12, searchHistory.length);
+    final p = prefs;
+    if (p != null) unawaited(p.setStringList('search_history_v1', List.of(searchHistory)));
+  }
+
+  void submitSearch(String value) {
+    searchDebounce?.cancel();
+    FocusScope.of(pageContext).unfocus();
+    setState(() {
+      query.text = value;
+      query.selection = TextSelection.collapsed(offset: value.length);
+      searchTerm = value; searchLimit = searchPageSize;
+      rememberSearch(value);
+    });
+  }
+
+  Future<void> editSearchFilters() async {
+    FocusScope.of(pageContext).unfocus();
+    final options = await showSearchFilters(pageContext,
+      SearchOptions(searchScope, searchMode, searchOrder, searchBook ?? book.code, searchTranslation),
+      bibles, version);
+    if (!mounted || options == null) return;
+    searchDebounce?.cancel();
+    setState(() {
+      searchScope = options.scope; searchMode = options.mode; searchOrder = options.order;
+      searchBook = options.book; searchTranslation = options.translation;
+      searchTerm = query.text; searchLimit = searchPageSize;
+    });
+  }
+
+  Future<void> searchAction(StudyEntry entry, SearchAction action) async {
+    setState(() => rememberSearch(searchTerm));
+    final text = '${entry.verse.text}\n${entry.label} — ${entry.bible.name}';
+    switch (action) {
+      case SearchAction.favorite:
+        update(() { if (!saved.add(entry.id)) removeFavorite(entry.id); });
+        break;
+      case SearchAction.copy:
+        await Clipboard.setData(ClipboardData(text: text));
+        message('Versículo copiado.');
+        break;
+      case SearchAction.share:
+        try { await native.invokeMethod<void>('shareText', {'text': text}); }
+        catch (_) { message('Compartilhamento indisponível.'); }
+        break;
+      case SearchAction.explain:
+        await useAI('${entry.label} — ${entry.bible.name}', entry.verse.text);
+        break;
+    }
+  }
+
   Widget search() {
-    final results = bibleSearch.find(bible, searchTerm, searchScope, searchMode, searchBook ?? book.code);
+    final data = bibles[searchTranslation] ?? bible;
+    final code = searchBook ?? book.code;
+    final pending = query.text != searchTerm;
+    final started = searchTerm.trim().length >= 2;
+    final results = pending || !started ? const <StudyEntry>[] : bibleSearch.find(data,
+      searchTerm, searchScope, searchMode, code, order: searchOrder);
     final count = min(results.length, searchLimit);
     final hasMore = count < results.length;
+    final highlightQuery = results.isNotEmpty && isBibleReference(data, searchTerm) ? '' : searchTerm;
+    final scopeLabel = searchScope == SearchScope.book
+      ? data.books.firstWhere((b) => b.code == code, orElse: () => data.books.first).name
+      : searchScopeLabels[searchScope]!;
+    final scheme = Theme.of(pageContext).colorScheme;
     return Column(children: [
       Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 4), child: TextField(
         controller: query, onChanged: changeSearch, textInputAction: TextInputAction.search,
-        onSubmitted: (value) { searchDebounce?.cancel(); setState(() { searchTerm = value; searchLimit = 200; }); },
+        onSubmitted: submitSearch, inputFormatters: [LengthLimitingTextInputFormatter(160)],
         decoration: InputDecoration(isDense: true, prefixIcon: const Icon(Icons.search),
           hintText: 'Palavra, frase ou referência',
           suffixIcon: IconButton(tooltip: 'Limpar busca', onPressed: () {
-            searchDebounce?.cancel(); query.clear(); setState(() { searchTerm = ''; searchLimit = 200; });
+            searchDebounce?.cancel(); query.clear(); setState(() { searchTerm = ''; searchLimit = searchPageSize; });
           }, icon: const Icon(Icons.clear)), border: const OutlineInputBorder()),
       )),
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [
-        Expanded(child: DropdownButton<SearchScope>(isExpanded: true, value: searchScope,
-          onChanged: (value) { if (value != null) setState(() { searchScope = value; searchLimit = 200; }); },
-          items: const [
-            DropdownMenuItem(value: SearchScope.all, child: Text('Toda a Bíblia')),
-            DropdownMenuItem(value: SearchScope.old, child: Text('Antigo Testamento')),
-            DropdownMenuItem(value: SearchScope.newTestament, child: Text('Novo Testamento')),
-            DropdownMenuItem(value: SearchScope.book, child: Text('Por livro')),
-          ])),
-        const SizedBox(width: 12),
-        Expanded(child: DropdownButton<SearchMode>(isExpanded: true, value: searchMode,
-          onChanged: (value) { if (value != null) setState(() { searchMode = value; searchLimit = 200; }); },
-          items: const [
-            DropdownMenuItem(value: SearchMode.phrase, child: Text('Frase exata')),
-            DropdownMenuItem(value: SearchMode.words, child: Text('Todas as palavras')),
-          ])),
+      Padding(padding: const EdgeInsets.fromLTRB(12, 0, 8, 0), child: Row(children: [
+        Expanded(child: Text('${data.id.toUpperCase()} · $scopeLabel · ${searchModeLabels[searchMode]}',
+          maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(pageContext).textTheme.bodySmall)),
+        TextButton.icon(onPressed: () => editSearchFilters(), icon: const Icon(Icons.tune, size: 18),
+          label: const Text('Filtros')),
       ])),
-      if (searchScope == SearchScope.book) Padding(padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: DropdownButton<String>(isExpanded: true,
-          value: bible.books.any((b) => b.code == searchBook) ? searchBook : book.code,
-          items: [for (final b in bible.books) DropdownMenuItem(value: b.code, child: Text(b.name))],
-          onChanged: (value) => setState(() { searchBook = value; searchLimit = 200; }),
-        )),
-      Text(searchNormalize(searchTerm).length < 2 ? 'Pesquise offline • ex.: João 3:16' :
-          '${results.length} resultados • ${bible.id.toUpperCase()}', style: Theme.of(pageContext).textTheme.bodySmall),
-      Expanded(child: count == 0 ? Center(child: Text(searchNormalize(searchTerm).length < 2 ?
-          'Digite uma palavra ou referência.' : 'Nenhum resultado neste filtro.')) : ListView.builder(
-        itemCount: count + (hasMore ? 1 : 0), itemBuilder: (ctx, i) {
-          if (i == count) return TextButton(onPressed: () => setState(() => searchLimit += 200), child: const Text('Mostrar mais resultados'));
+      if (pending) const LinearProgressIndicator(minHeight: 2),
+      if (!pending && started) Padding(padding: const EdgeInsets.fromLTRB(14, 4, 14, 4), child: Row(children: [
+        Expanded(child: Text('${results.length} ${results.length == 1 ? 'resultado' : 'resultados'}',
+          style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w600))),
+        Text(searchOrderLabels[searchOrder]!, style: Theme.of(pageContext).textTheme.bodySmall),
+      ])),
+      Expanded(child: pending ? const Center(child: Text('Buscando…')) : !started ? SearchStart(
+        recent: searchHistory, onSearch: submitSearch, onClear: () {
+          setState(searchHistory.clear);
+          final p = prefs; if (p != null) unawaited(p.remove('search_history_v1'));
+        }) : count == 0 ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Column(
+          mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.search_off, size: 38),
+            const Text('Nenhum versículo encontrado.'),
+            const Text('Revise a referência ou tente outros filtros.', textAlign: TextAlign.center),
+            TextButton(onPressed: () => editSearchFilters(), child: const Text('Alterar filtros')),
+          ]))) : ListView.separated(
+        key: PageStorageKey('search/${data.id}/$searchTerm/$searchScope/$searchMode/$searchOrder/$code'),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        itemCount: count + (hasMore ? 1 : 0), separatorBuilder: (context, index) => const Divider(height: 1, indent: 14, endIndent: 14),
+        itemBuilder: (ctx, i) {
+          if (i == count) return TextButton(onPressed: () => setState(() => searchLimit += searchPageSize),
+            child: Text('Mostrar mais ($count de ${results.length})'));
           final entry = results[i];
-          return ListTile(title: Text(entry.label, style: const TextStyle(color: gold)),
-            subtitle: Text(entry.verse.text), onTap: () => go(entry.b, entry.c, v: entry.v));
+          return SearchResultTile(entry: entry, query: highlightQuery, mode: searchMode, saved: saved.contains(entry.id),
+            onOpen: () {
+              rememberSearch(searchTerm);
+              FocusScope.of(pageContext).unfocus();
+              if (entry.bible.id != version) switchVersion(entry.bible.id);
+              go(entry.b, entry.c, v: entry.v);
+            }, onAction: (action) => unawaited(searchAction(entry, action)));
         },
       )),
     ]);
@@ -771,5 +884,5 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
     ]);
   }
   Future<void> library() async {await showModalBottomSheet<void>(context:pageContext,showDragHandle:true,isScrollControlled:true,builder:(ctx)=>SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:Column(mainAxisSize:MainAxisSize.min,children:[const Text('Biblioteca de Bíblias',style:TextStyle(fontSize:21,fontWeight:FontWeight.bold)),for(final id in ['bl','bpm'])ListTile(leading:const Icon(Icons.menu_book,color:gold),title:Text(id=='bl'?'Bíblia Livre':'Bíblia Portuguesa Mundial'),subtitle:Text(bibles.containsKey(id)?'Instalada • 66 livros • Offline':downloading?'Baixando…':downloadUrl.isEmpty?'Indisponível nesta versão':'Download • Tradução em revisão'),trailing:Icon(bibles.containsKey(id)?(id==version?Icons.check_circle:Icons.chevron_right):Icons.download),onTap:(){Navigator.pop(ctx);if(bibles.containsKey(id)){switchVersion(id);}else{unawaited(download());}}),const Divider(),Text(bibles['bl']!.credit,style:const TextStyle(fontSize:11)),if(bibles.containsKey('bpm'))Text(bibles['bpm']!.credit,style:const TextStyle(fontSize:11)),const Text('BPM: domínio público, em revisão.',style:TextStyle(fontSize:11))]))));}
-  Future<void> settings() async {await showModalBottomSheet<void>(context:pageContext,isScrollControlled:true,showDragHandle:true,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[const Text('Ajustes',style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),const SizedBox(height:14),const Text('Tema do aplicativo'),Wrap(spacing:6,children:[for(final item in ['system','light','dark'])ChoiceChip(label:Text({'system':'Sistema','light':'Claro','dark':'Escuro'}[item]!),selected:mode==item,onSelected:(_){update(()=>mode=item);refresh((){});})]),const SizedBox(height:12),const Text('Fundo de leitura'),Wrap(spacing:6,children:[for(final item in ['light','sepia','dark'])ChoiceChip(label:Text({'light':'Claro','sepia':'Sépia','dark':'Escuro'}[item]!),selected:paper==item,onSelected:(_){update(()=>paper=item);refresh((){});})]),ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.text_fields),title:const Text('Aparência do texto'),subtitle:const Text('Fonte, tamanho, espaçamento e alinhamento'),trailing:const Icon(Icons.chevron_right),onTap:(){Navigator.pop(ctx);unawaited(textSettings());}),const Divider(),ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.auto_awesome),title:const Text('Gemini • Inteligência artificial'),subtitle:const Text('Chave API, modelos, voz e diagnóstico'),trailing:const Icon(Icons.chevron_right),onTap:(){Navigator.pop(ctx);if(prefs!=null)unawaited(geminiSettings(pageContext,prefs!));}),ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.system_update),title:const Text('Central de atualizações'),subtitle:const Text('Versões, downloads e preferências'),trailing:const Icon(Icons.chevron_right),onTap:(){Navigator.pop(ctx);unawaited(openUpdates());}),ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.info_outline),title:const Text('Sobre e apoio'),subtitle:const Text('AL Sistemas • Doações e informações'),trailing:const Icon(Icons.chevron_right),onTap:(){Navigator.pop(ctx);unawaited(openAbout());}),const Divider(),const Text('$appName • $sourceVersion'),const Text('Leitura offline. Narração depende da voz instalada no Android.')])))));}
+  Future<void> settings() async {await showModalBottomSheet<void>(context:pageContext,isScrollControlled:true,showDragHandle:true,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[const Text('Ajustes',style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),const SizedBox(height:14),const Text('Tema do aplicativo'),Wrap(spacing:6,children:[for(final item in ['system','light','dark'])ChoiceChip(label:Text({'system':'Sistema','light':'Claro','dark':'Escuro'}[item]!),selected:mode==item,onSelected:(_){update(()=>mode=item);refresh((){});})]),const SizedBox(height:12),const Text('Fundo de leitura'),Wrap(spacing:6,children:[for(final item in ['light','sepia','dark'])ChoiceChip(label:Text({'light':'Claro','sepia':'Sépia','dark':'Escuro'}[item]!),selected:paper==item,onSelected:(_){update(()=>paper=item);refresh((){});})]),ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.text_fields),title:const Text('Aparência do texto'),subtitle:const Text('Fonte, tamanho, espaçamento e alinhamento'),trailing:const Icon(Icons.chevron_right),onTap:(){Navigator.pop(ctx);unawaited(textSettings());}),const Divider(),ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.auto_awesome),title:const Text('Gemini • Inteligência artificial'),subtitle:const Text('Chave API, modelos, voz e diagnóstico'),trailing:const Icon(Icons.chevron_right),onTap:(){Navigator.pop(ctx);if(prefs!=null)unawaited(geminiSettings(pageContext,prefs!));}),ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.system_update),title:const Text('Central de atualizações'),subtitle:const Text('Versões, downloads e preferências'),trailing:const Icon(Icons.chevron_right),onTap:(){Navigator.pop(ctx);unawaited(openUpdates());}),ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.backup_outlined),title:const Text('Backup e restauração'),subtitle:const Text('Exportar ou recuperar seus estudos'),trailing:const Icon(Icons.chevron_right),onTap:(){Navigator.pop(ctx);unawaited(openBackup());}),ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.info_outline),title:const Text('Sobre e apoio'),subtitle:const Text('AL Sistemas • Doações e informações'),trailing:const Icon(Icons.chevron_right),onTap:(){Navigator.pop(ctx);unawaited(openAbout());}),const Divider(),const Text('$appName • $sourceVersion'),const Text('Leitura offline. Narração depende da voz instalada no Android.')])))));}
 }
