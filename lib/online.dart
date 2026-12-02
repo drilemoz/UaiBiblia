@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -29,7 +30,7 @@ Map<String,dynamic> explanationConfig(String model)=>{
   if(model==defaultTextModel||model=='gemini-3.1-flash-lite')'thinkingConfig':{'thinkingLevel':'MINIMAL'},
   if(model=='gemini-2.5-flash-lite')'thinkingConfig':{'thinkingBudget':0},
 };
-String friendly(Object e)=>e is SocketException?'Sem conexão com a internet.':e is TimeoutException?'Tempo de resposta excedido.':e.toString();
+String friendly(Object e)=>e is SocketException?'Sem conexão com a internet.':e is TimeoutException?'Tempo de resposta excedido.':e.toString().replaceFirst(RegExp(r'^Exception: '),'');
 Future<dynamic> requestJson(Uri uri,{String? key,Map<String,dynamic>? body}) async {
   final client=HttpClient()..connectionTimeout=const Duration(seconds:20);
   try {
@@ -43,6 +44,53 @@ Future<dynamic> requestJson(Uri uri,{String? key,Map<String,dynamic>? body}) asy
     return jsonDecode(utf8.decode(data.takeBytes()));
   } finally {client.close(force:true);}
 }
+Map<String,int> usageNumbers(dynamic raw) {
+  if (raw is! Map) return {};
+  return {for (final entry in raw.entries) if (entry.key is String && entry.value is num && (entry.key as String).toLowerCase().contains('token')) (entry.key as String): (entry.value as num).toInt()};
+}
+String usageError(Object e) {
+  if(e is SocketException)return 'Sem conexão';
+  if(e is TimeoutException)return 'Tempo excedido';
+  final message=e.toString().toLowerCase();
+  if(message.contains('cota')||message.contains('limite de uso'))return 'Cota ou limite';
+  if(message.contains('chave'))return 'Chave ou autorização';
+  if(message.contains('modelo'))return 'Modelo ou solicitação';
+  if(message.contains('áudio'))return 'Resposta de áudio';
+  return 'Falha na operação';
+}
+class GeminiUsage {
+  static Future<void> _pending = Future.value();
+  static List<Map<String,dynamic>> read(SharedPreferences p) {
+    try { return (jsonDecode(p.getString('gemini_usage_v1') ?? '[]') as List).map((e) => Map<String,dynamic>.from(e as Map)).toList(); }
+    catch (_) { return []; }
+  }
+  static Future<void> record(SharedPreferences p, String kind, String model, int ms, {Map<String,int> tokens = const {}, int? bytes, bool cached = false, bool failed = false, String? failure}) {
+    final next = _pending.then((_) async {
+      final rows = read(p);
+      rows.insert(0, {'at':DateTime.now().toIso8601String(),'kind':kind,'model':model,'ms':ms,'tokens':tokens,'bytes':bytes,'cached':cached,'failed':failed,'failure':failure});
+      await p.setString('gemini_usage_v1',jsonEncode(rows.take(50).toList()));
+    });
+    _pending = next.catchError((Object _) {});
+    return _pending;
+  }
+}
+Future<Directory> audioDirectory() async {
+  final dir=Directory('${(await getTemporaryDirectory()).path}/audio');
+  await dir.create(recursive:true); return dir;
+}
+bool validWav(List<int> bytes) => bytes.length>44 && ascii.decode(bytes.sublist(0,4),allowInvalid:true)=='RIFF' && ascii.decode(bytes.sublist(8,12),allowInvalid:true)=='WAVE';
+Future<bool> cachedWav(File file) async {
+  try { if(await file.length()<=44)return false; final f=await file.open();try{return validWav(await f.read(45));}finally{await f.close();} } catch (_) {return false;}
+}
+Future<void> trimAudioCache(Directory dir, String keep) async {
+  try {
+    final files = <({File file,FileStat stat})>[];
+    await for(final f in dir.list()){if(f is File && f.path.endsWith('.wav'))files.add((file:f,stat:await f.stat()));}
+    files.sort((a,b)=>b.stat.modified.compareTo(a.stat.modified));
+    var size=0; var count=0;
+    for(final item in files){size+=item.stat.size;count++;if(item.file.path!=keep&&(count>24||size>64*1024*1024)){try{await item.file.delete();}catch(_){}}}
+  } catch (_) {}
+}
 class Gemini {
   final SharedPreferences prefs;
   Gemini(this.prefs);
@@ -54,22 +102,44 @@ class Gemini {
   Future<String> explain(String reference,String text,{String? apiKey,String? model}) async {
     final k=apiKey??await key;if(k.isEmpty)throw Exception('Configure a chave Gemini nos ajustes.');
     final selected=clean(model??textModel);
+    final watch=Stopwatch()..start();
+    try {
     final data=await requestJson(Uri.https('generativelanguage.googleapis.com','/v1beta/models/$selected:generateContent'),key:k,body:{'generationConfig':explanationConfig(selected),'contents':[{'parts':[{'text':'Explique em português brasileiro a passagem abaixo. Separe significado textual, contexto histórico quando conhecido e possíveis interpretações religiosas, sem afirmar uma tradição como única verdade. Não invente fontes. Seja claro e conciso.\nReferência: $reference\nTexto: $text'}]}]});
     final candidates=data['candidates'] as List? ?? [];
     final parts=candidates.isEmpty?<dynamic>[]:(candidates.first['content']?['parts'] as List? ?? []);
-    final answer=parts.whereType<Map>().where((p)=>p['thought']!=true).map((p)=>p['text']??'').join('\n').trim();if(answer.isEmpty)throw Exception('O Gemini não retornou uma explicação.');return answer;
+    final answer=parts.whereType<Map>().where((p)=>p['thought']!=true).map((p)=>p['text']??'').join('\n').trim();if(answer.isEmpty)throw Exception('O Gemini não retornou uma explicação.');await GeminiUsage.record(prefs,'Explicação',selected,watch.elapsedMilliseconds,tokens:usageNumbers(data['usageMetadata']));return answer;
+    } catch (e) {await GeminiUsage.record(prefs,'Explicação',selected,watch.elapsedMilliseconds,failed:true,failure:usageError(e));rethrow;}
   }
+  static final _inflight=<String,Future<File>>{};
   Future<File> audio(String text) async {
-    final k=await key;if(k.isEmpty)throw Exception('Configure a chave Gemini nos ajustes.');
     if(text.length>12000)throw Exception('Selecione um trecho menor para gerar o áudio.');
-    final data=await requestJson(Uri.https('generativelanguage.googleapis.com','/v1beta/interactions'),key:k,body:{'model':clean(audioModel),'input':[{'type':'user_input','content':[{'type':'text','text':text,'annotations':[{'type':'speech_metadata','style':'Leia exatamente o texto em português brasileiro, de forma calma, clara e natural, sem acrescentar palavras.'}]}]}],'response_format':{'type':'audio','mime_type':'audio/wav'},'generation_config':{'speech_config':[{'voice':voice}]}});
-    String? encoded;for(final step in (data['steps'] as List? ?? [])){if(step is Map&&step['type']=='model_output'){for(final part in (step['content'] as List? ?? [])){if(part is Map&&part['type']=='audio'&&part['data'] is String)encoded=part['data'] as String;}}}
-    if(encoded==null)throw Exception('O Gemini não retornou áudio.');final bytes=base64Decode(encoded);
-    if(bytes.length<44||ascii.decode(bytes.sublist(0,4),allowInvalid:true)!='RIFF'||ascii.decode(bytes.sublist(8,12),allowInvalid:true)!='WAVE')throw Exception('Formato de áudio não suportado.');
-    final dir=Directory('${(await getTemporaryDirectory()).path}/audio');await dir.create(recursive:true);
-    // Keep only the latest generated clip, with a unique name to avoid replacing a playing file.
-    for(final f in dir.listSync()){if(f is File&&f.path.endsWith('.wav')){try{await f.delete();}catch(_){}}}
-    final file=File('${dir.path}/${DateTime.now().millisecondsSinceEpoch}.wav');await file.writeAsBytes(bytes,flush:true);return file;
+    final model=clean(audioModel), chosenVoice=voice;
+    final identity=jsonEncode(['uai-tts-v1',model,chosenVoice,text]);
+    final id=await native.invokeMethod<String>('audioKey',{'identity':identity});
+    if(id==null||!RegExp(r'^[a-f0-9]{64}$').hasMatch(id))throw Exception('Cache de áudio indisponível.');
+    final dir=await audioDirectory();final file=File('${dir.path}/$id.wav');
+    if(await cachedWav(file)) {
+      try{await file.setLastModified(DateTime.now());}catch(_){}
+      await GeminiUsage.record(prefs,'Narração',model,0,bytes:await file.length(),cached:true);return file;
+    }
+    final existing=_inflight[id];if(existing!=null)return existing;
+    final future=_generateAudio(text,model,chosenVoice,file,dir);
+    _inflight[id]=future;
+    try{return await future;}finally{_inflight.remove(id);}
+  }
+  Future<File> _generateAudio(String text,String model,String chosenVoice,File file,Directory dir) async {
+    final watch=Stopwatch()..start();
+    try {
+      final k=await key;if(k.isEmpty)throw Exception('Configure a chave Gemini nos ajustes.');
+      final data=await requestJson(Uri.https('generativelanguage.googleapis.com','/v1beta/interactions'),key:k,body:{'model':model,'input':[{'type':'user_input','content':[{'type':'text','text':text,'annotations':[{'type':'speech_metadata','style':'Leia exatamente o texto em português brasileiro, de forma calma, clara e natural, sem acrescentar palavras.'}]}]}],'response_format':{'type':'audio','mime_type':'audio/wav'},'generation_config':{'speech_config':[{'voice':chosenVoice}]}});
+      String? encoded;for(final step in (data['steps'] as List? ?? [])){if(step is Map&&step['type']=='model_output'){for(final part in (step['content'] as List? ?? [])){if(part is Map&&part['type']=='audio'&&part['data'] is String)encoded=part['data'] as String;}}}
+      if(encoded==null)throw Exception('O Gemini não retornou áudio.');final bytes=base64Decode(encoded);
+      if(!validWav(bytes))throw Exception('Formato de áudio não suportado.');
+      final temp=File('${file.path}.part');try{await temp.writeAsBytes(bytes,flush:true);await temp.rename(file.path);}finally{if(await temp.exists())await temp.delete();}
+      await trimAudioCache(dir,file.path);
+      await GeminiUsage.record(prefs,'Narração',model,watch.elapsedMilliseconds,tokens:usageNumbers(data['usage']??data['usageMetadata']),bytes:bytes.length);
+      return file;
+    }catch(e){await GeminiUsage.record(prefs,'Narração',model,watch.elapsedMilliseconds,failed:true,failure:usageError(e));rethrow;}
   }
   Future<void> validate(String k,String text,String audio) async {
     if(k.trim().isEmpty)throw Exception('Informe sua chave API.');
@@ -89,15 +159,54 @@ class _GeminiSettingsState extends State<GeminiSettings>{
   Future<void> test() async {setState((){busy=true;verified=false;status='Verificando a chave e os modelos…';});try{await g.validate(keyController.text,textController.text,audioController.text);if(mounted)setState((){verified=true;status='Chave e modelos encontrados; geração de texto aprovada. Áudio será testado ao gerar.';});}catch(e){if(mounted)setState(()=>status=friendly(e));}finally{if(mounted)setState(()=>busy=false);}}
   Future<void> save({bool remove=false}) async {setState(()=>busy=true);try{await native.invokeMethod<void>('setKey',{'value':remove?'':keyController.text.trim()});if(!remove){await widget.prefs.setString('gemini_text',Gemini.clean(textController.text));await widget.prefs.setString('gemini_audio',Gemini.clean(audioController.text));await widget.prefs.setString('gemini_voice',voice);}if(mounted)Navigator.pop(context);}catch(e){if(mounted)setState(()=>status=friendly(e));}finally{if(mounted)setState(()=>busy=false);}}
   @override void dispose(){keyController.dispose();textController.dispose();audioController.dispose();super.dispose();}
-  @override Widget build(BuildContext context)=>AlertDialog(title:const Text('Gemini • IA'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Chave pessoal do Google AI Studio. Somente os trechos selecionados são enviados ao Google quando você solicita IA. Pode haver cobrança ou limites de uso.'),const SizedBox(height:12),TextField(controller:keyController,enabled:!busy,obscureText:!show,autocorrect:false,enableSuggestions:false,onChanged:changed,decoration:InputDecoration(labelText:'Chave API',suffixIcon:IconButton(onPressed:()=>setState(()=>show=!show),icon:Icon(show?Icons.visibility_off:Icons.visibility)))),TextButton.icon(onPressed:busy?null:(){textController.text=defaultTextModel;audioController.text=defaultAudioModel;setState(()=>verified=false);},icon:const Icon(Icons.savings_outlined),label:const Text('Usar modelos econômicos')),TextField(controller:textController,enabled:!busy,onChanged:changed,decoration:const InputDecoration(labelText:'Modelo de explicação')),TextField(controller:audioController,enabled:!busy,onChanged:changed,decoration:const InputDecoration(labelText:'Modelo de áudio (Interactions API)')),DropdownButtonFormField<String>(initialValue:['Kore','Puck','Aoede','Charon','Zephyr'].contains(voice)?voice:'Kore',decoration:const InputDecoration(labelText:'Voz'),items:[for(final v in ['Kore','Puck','Aoede','Charon','Zephyr'])DropdownMenuItem(value:v,child:Text(v))],onChanged:busy?null:(v)=>setState(()=>voice=v!)),const SizedBox(height:12),if(busy)const LinearProgressIndicator(),Text(status),TextButton(onPressed:busy?null:()=>save(remove:true),child:const Text('Remover chave'))])),actions:[TextButton(onPressed:busy?null:()=>Navigator.pop(context),child:const Text('Fechar')),OutlinedButton(onPressed:busy?null:test,child:const Text('Testar API')),FilledButton(onPressed:busy||!verified?null:()=>save(),child:const Text('Salvar'))]);
+  @override Widget build(BuildContext context)=>AlertDialog(title:const Text('Gemini • IA'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Chave pessoal do Google AI Studio. Somente os trechos selecionados são enviados ao Google quando você solicita IA. Pode haver cobrança ou limites de uso.'),const SizedBox(height:12),TextField(controller:keyController,enabled:!busy,obscureText:!show,autocorrect:false,enableSuggestions:false,onChanged:changed,decoration:InputDecoration(labelText:'Chave API',suffixIcon:IconButton(onPressed:()=>setState(()=>show=!show),icon:Icon(show?Icons.visibility_off:Icons.visibility)))),TextButton.icon(onPressed:busy?null:(){textController.text=defaultTextModel;audioController.text=defaultAudioModel;setState(()=>verified=false);},icon:const Icon(Icons.savings_outlined),label:const Text('Usar modelos econômicos')),TextField(controller:textController,enabled:!busy,onChanged:changed,decoration:const InputDecoration(labelText:'Modelo de explicação')),TextField(controller:audioController,enabled:!busy,onChanged:changed,decoration:const InputDecoration(labelText:'Modelo de áudio (Interactions API)')),DropdownButtonFormField<String>(initialValue:['Kore','Puck','Aoede','Charon','Zephyr'].contains(voice)?voice:'Kore',decoration:const InputDecoration(labelText:'Voz'),items:[for(final v in ['Kore','Puck','Aoede','Charon','Zephyr'])DropdownMenuItem(value:v,child:Text(v))],onChanged:busy?null:(v)=>setState(()=>voice=v!)),const SizedBox(height:12),if(busy)const LinearProgressIndicator(),Text(status),TextButton.icon(onPressed:busy?null:()=>showGeminiUsage(context,widget.prefs),icon:const Icon(Icons.analytics_outlined),label:const Text('Uso e diagnóstico')),TextButton(onPressed:busy?null:()=>save(remove:true),child:const Text('Remover chave'))])),actions:[TextButton(onPressed:busy?null:()=>Navigator.pop(context),child:const Text('Fechar')),OutlinedButton(onPressed:busy?null:test,child:const Text('Testar API')),FilledButton(onPressed:busy||!verified?null:()=>save(),child:const Text('Salvar'))]);
 }
-Future<void> passageAI(BuildContext context,SharedPreferences prefs,String label,String text,{required bool audio})=>showDialog<void>(context:context,barrierDismissible:false,builder:(_)=>PassageAI(prefs:prefs,label:label,text:text,audio:audio));
-class PassageAI extends StatefulWidget{final SharedPreferences prefs;final String label,text;final bool audio;const PassageAI({super.key,required this.prefs,required this.label,required this.text,required this.audio});@override State<PassageAI> createState()=>_PassageAIState();}
-class _PassageAIState extends State<PassageAI>{bool busy=true;String? answer,error;File? file;@override void initState(){super.initState();run();}
-  Future<void> run() async {setState((){busy=true;error=null;});try{final g=Gemini(widget.prefs);if(widget.audio){final f=await g.audio(widget.text);if(mounted)setState(()=>file=f);}else{final a=await g.explain(widget.label,widget.text);if(mounted)setState(()=>answer=a);}}catch(e){if(mounted)setState(()=>error=friendly(e));}finally{if(mounted)setState(()=>busy=false);}}
-  Future<void> play() async {try{await native.invokeMethod<void>('play',{'path':file!.path});}catch(e){if(mounted)setState(()=>error=friendly(e));}}
-  @override void dispose(){if(widget.audio)unawaited(native.invokeMethod<void>('stop'));super.dispose();}
-  @override Widget build(BuildContext context)=>AlertDialog(title:Text(widget.audio?'Áudio Gemini':'Explicação Gemini'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text(widget.label,style:const TextStyle(fontWeight:FontWeight.bold)),const SizedBox(height:10),if(busy)...[const LinearProgressIndicator(),const Text('Gerando…')],if(error!=null)Text(error!),if(answer!=null)...[SelectableText(answer!),const SizedBox(height:12),const Text('Conteúdo gerado por IA. Pode conter erros; confira com o texto bíblico.')],if(file!=null)...[const Text('Áudio gerado. Confira a fidelidade ao trecho original.'),Row(children:[IconButton(onPressed:play,icon:const Icon(Icons.play_arrow),tooltip:'Reproduzir'),IconButton(onPressed:()=>native.invokeMethod<void>('stop'),icon:const Icon(Icons.stop),tooltip:'Parar'),IconButton(onPressed:()async{try{await native.invokeMethod<void>('shareAudio',{'path':file!.path});}catch(e){if(mounted)setState(()=>error=friendly(e));}},icon:const Icon(Icons.share),tooltip:'Compartilhar WAV')])]])),actions:[if(answer!=null)TextButton(onPressed:()=>Clipboard.setData(ClipboardData(text:answer!)),child:const Text('Copiar')),if(error!=null&&!busy&&file==null)TextButton(onPressed:run,child:const Text('Tentar novamente')),TextButton(onPressed:busy?null:()=>Navigator.pop(context),child:const Text('Fechar'))]);}
+Future<void> showGeminiUsage(BuildContext context,SharedPreferences prefs)=>showDialog<void>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh){
+  final rows=GeminiUsage.read(prefs);
+  return AlertDialog(title:const Text('Uso e diagnóstico'),content:SizedBox(width:460,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+    const Text('Histórico local das últimas 50 operações. Não representa a cota global da conta.'),
+    Text('Gerações registradas: ${rows.where((r)=>r["cached"]!=true&&r["failed"]!=true).length} • Reutilizações: ${rows.where((r)=>r["cached"]==true).length}'),
+    const SizedBox(height:8),
+    FutureBuilder<int>(future:() async {try{var bytes=0;await for(final f in (await audioDirectory()).list()){if(f is File&&f.path.endsWith('.wav'))bytes+=await f.length();}return bytes;}catch(_){return 0;}}(),builder:(_,snapshot)=>Text('Cache de áudio: ${((snapshot.data??0)/1048576).toStringAsFixed(1)} MB')),
+    if(rows.isEmpty)const Text('Nenhuma operação registrada.'),
+    for(final r in rows)...[const Divider(),Text('${r["kind"]} • ${r["cached"]==true?"Cache":r["failed"]==true?"Falha":"Concluída"}',style:const TextStyle(fontWeight:FontWeight.bold)),Text('${r["model"]} • ${r["ms"]} ms'),if(r['failure']!=null)Text('${r["failure"]}'),if(r['bytes']!=null)Text('${((r["bytes"] as num)/1024).toStringAsFixed(1)} KB'),if(r['tokens'] is Map)for(final e in (r['tokens'] as Map).entries)Text('${e.key}: ${e.value}'),Text('${r["at"]}',style:Theme.of(ctx).textTheme.bodySmall)],
+    TextButton(onPressed:()async{try{await native.invokeMethod<void>('openLink',{'url':'https://aistudio.google.com/usage'});}catch(_){if(ctx.mounted)ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content:Text('Não foi possível abrir o AI Studio.')));}},child:const Text('Consultar uso no Google AI Studio')),
+  ]))),actions:[TextButton(onPressed:()async{await prefs.remove('gemini_usage_v1');if(ctx.mounted)refresh((){});},child:const Text('Limpar histórico')),FilledButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Fechar'))]);
+}));
+
+Future<void> passageAI(BuildContext context,SharedPreferences prefs,String label,String text,{required FlutterTts tts})=>showDialog<void>(context:context,builder:(_)=>PassageAI(prefs:prefs,label:label,text:text,tts:tts));
+class PassageAI extends StatefulWidget {
+  final SharedPreferences prefs;final String label,text;final FlutterTts tts;
+  const PassageAI({super.key,required this.prefs,required this.label,required this.text,required this.tts});
+  @override State<PassageAI> createState()=>_PassageAIState();
+}
+class _PassageAIState extends State<PassageAI> {
+  bool busy=true,listening=false;String? answer,error;FlutterTts get tts=>widget.tts;int voiceEpoch=0;
+  @override void initState(){super.initState();unawaited(run());}
+  Future<void> run() async {setState((){busy=true;error=null;});try{final a=await Gemini(widget.prefs).explain(widget.label,widget.text);if(mounted)setState(()=>answer=a);}catch(e){if(mounted)setState(()=>error=friendly(e));}finally{if(mounted)setState(()=>busy=false);}}
+  Future<void> listen() async {
+    final epoch=++voiceEpoch;
+    if(listening){setState(()=>listening=false);await tts.stop();return;}
+    setState(()=>listening=true);
+    try{await tts.setLanguage('pt-BR');await tts.awaitSpeakCompletion(true);if(mounted&&epoch==voiceEpoch)await tts.speak(answer!);}
+    catch(_){if(mounted&&epoch==voiceEpoch)setState(()=>error='Voz offline indisponível.');}
+    finally{if(mounted&&epoch==voiceEpoch)setState(()=>listening=false);}
+  }
+  @override void dispose(){voiceEpoch++;unawaited(tts.stop());super.dispose();}
+  @override Widget build(BuildContext context)=>AlertDialog(
+    title:const Row(children:[Icon(Icons.auto_awesome),SizedBox(width:10),Expanded(child:Text('Explicação Gemini'))]),
+    content:SizedBox(width:460,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(widget.label,style:Theme.of(context).textTheme.titleSmall),const SizedBox(height:12),
+      if(busy)...[const LinearProgressIndicator(),const SizedBox(height:8),const Text('Preparando explicação…')],
+      if(error!=null)Text(error!,style:TextStyle(color:Theme.of(context).colorScheme.error)),
+      if(answer!=null)...[SelectableText(answer!),const SizedBox(height:12),Text('Gerado por IA. Confira com o texto bíblico.',style:Theme.of(context).textTheme.bodySmall)],
+    ]))),
+    actions:[if(answer!=null)Row(mainAxisAlignment:MainAxisAlignment.end,children:[
+      IconButton(tooltip:'Copiar explicação',onPressed:()async{await Clipboard.setData(ClipboardData(text:answer!));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Explicação copiada.')));},icon:const Icon(Icons.copy)),
+      IconButton(tooltip:'Compartilhar explicação',onPressed:()async{try{await native.invokeMethod<void>('shareText',{'text':'${widget.label}\n${answer!}'});}catch(e){if(mounted)setState(()=>error=friendly(e));}},icon:const Icon(Icons.share_outlined)),
+      IconButton(tooltip:listening?'Parar leitura':'Ouvir explicação offline',onPressed:listen,icon:Icon(listening?Icons.stop:Icons.volume_up_outlined)),
+    ]),if(error!=null&&!busy&&answer==null)TextButton(onPressed:run,child:const Text('Tentar novamente')),FilledButton(onPressed:()=>Navigator.pop(context),child:const Text('Fechar'))]);
+}
 
 class ReleaseUpdate {final String tag,url,name,notes;final int code,size;final String? digest;const ReleaseUpdate(this.tag,this.url,this.name,this.notes,this.code,this.size,{this.digest});}
 ReleaseUpdate? chooseRelease(List releases,int installed,List<String> abis,String repo){

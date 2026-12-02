@@ -1,4 +1,4 @@
-# Uai Bíblia — 0.1.0-alpha.9
+# Uai Bíblia — 0.1.0-alpha.11
 
 Leitor bíblico Android em Flutter. App ID: `br.com.uai.uai_biblia`. Android compile/target 36, min 24. Flutter 3.50.0, Java 17.
 
@@ -94,3 +94,13 @@ Testes locais executados: 3 testes Python de conversão (dados sintéticos); ver
 - Contrato e integração futura: [docs/AL_CORE.md](docs/AL_CORE.md). Sem endpoint configurado, os recursos institucionais locais funcionam offline.
 - Pix fixado localmente; QR Code, Copia e Cola e política de privacidade não são simulados. Sem API real, mural e catálogo remoto vazios.
 - Mantidos SDK 36, quatro APKs, leitura, Gemini, TTS, assinatura e atualizador. Flutter/Android não disponíveis neste ambiente; testes Dart e compilação dependem do workflow.
+
+## Alpha.11 — Gemini integrado à leitura
+- Narração Gemini iniciada na barra do capítulo ou pela seleção de versículos; geração e reprodução na própria leitura, com pausa, busca temporal, saltos de 10 s, compartilhamento da parte e cancelamento local.
+- Destaque e rolagem automática aproximados pelo tamanho dos versículos e posição real do MediaPlayer; não são timestamps fornecidos pela IA. Capítulos extensos são divididos em blocos, sem cortar versículos.
+- Cache WAV por SHA-256 do texto, modelo, voz e versão da instrução; até 24 arquivos/64 MiB, com prioridade para o mais recente. Cache pode ser removido pelo Android. Não é necessário enviar novamente o texto para reproduzir um áudio em cache.
+- Explicações em diálogo temático e rolável, com fechar, copiar, compartilhar e ouvir pela voz offline do aparelho. Fechar durante geração não cancela a requisição já enviada.
+- Ajustes > Gemini > Uso e diagnóstico: últimas 50 operações, metadados de tokens quando enviados pela API, tempo, modelo, tamanho, cache e falhas. Não equivale ao consumo global da conta; acesso ao AI Studio para consulta.
+- Sem dependências novas. Mantidos AL Sistemas Core, modelos personalizados, assinatura, SDK 36 e workflow único.
+
+Validação local da alpha.11: 13 testes Python aprovados; estrutura dos delimitadores Dart/Kotlin, YAML, Bash, JSON e versão verificada. Novos testes Dart em `test/gemini_reader_test.dart` (timeline, segmentação, métricas, cancelamento e histórico) ainda não executados por ausência do Flutter/SDK Android.

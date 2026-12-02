@@ -23,6 +23,9 @@ import javax.crypto.spec.GCMParameterSpec
 
 class MainActivity : FlutterActivity() {
     private var player: MediaPlayer? = null
+    private var audioState = "idle"
+    private var audioDuration = 0
+    private var audioPosition = 0
     private val vault by lazy { getSharedPreferences("gemini_vault", MODE_PRIVATE) }
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -46,7 +49,13 @@ class MainActivity : FlutterActivity() {
         }
         return String(cipher.doFinal(data.copyOfRange(12, data.size)), Charsets.UTF_8)
     }
-    private fun stopAudio() { player?.release(); player = null }
+    private fun stopAudio() { player?.release(); player = null; audioState = "idle"; audioDuration = 0; audioPosition = 0 }
+    private fun audioStatus(): Map<String, Any> {
+        if (audioState == "playing" || audioState == "paused") {
+            player?.let { audioPosition = it.currentPosition; audioDuration = it.duration }
+        }
+        return mapOf("state" to audioState, "duration" to audioDuration, "position" to audioPosition)
+    }
     @Suppress("DEPRECATION")
     private fun code(info: android.content.pm.PackageInfo): Long = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
     @Suppress("DEPRECATION")
@@ -102,7 +111,7 @@ class MainActivity : FlutterActivity() {
                     }
                     "shareText" -> {
                         val text = call.argument<String>("text") ?: error("Texto ausente")
-                        require(text.length <= 4096)
+                        require(text.length <= 32768)
                         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Compartilhar")); result.success(null)
                     }
                     "verifyUpdate", "install" -> {
@@ -123,12 +132,37 @@ class MainActivity : FlutterActivity() {
                         val f = File(call.argument<String>("path")!!).canonicalFile
                         require(f.parentFile == File(cacheDir, "audio").canonicalFile)
                         stopAudio()
-                        val media = MediaPlayer(); player = media
-                        media.setDataSource(f.path)
-                        media.setOnPreparedListener { if (player === it) it.start() }
-                        media.setOnCompletionListener { if (player === it) stopAudio() }
-                        media.setOnErrorListener { mp, _, _ -> if (player === mp) stopAudio(); true }
-                        media.prepareAsync(); result.success(null)
+                        val media = MediaPlayer(); player = media; audioState = "preparing"
+                        try {
+                            media.setDataSource(f.path)
+                            media.setOnPreparedListener {
+                                if (player === it) {
+                                    try { audioDuration = it.duration; it.start(); audioState = "playing" }
+                                    catch (_: Exception) { stopAudio(); audioState = "error" }
+                                }
+                            }
+                            media.setOnCompletionListener {
+                                if (player === it) { audioPosition = audioDuration; audioState = "completed"; it.release(); player = null }
+                            }
+                            media.setOnErrorListener { mp, _, _ ->
+                                if (player === mp) { stopAudio(); audioState = "error" }; true
+                            }
+                            media.prepareAsync(); result.success(null)
+                        } catch (e: Exception) { stopAudio(); audioState = "error"; throw e }
+                    }
+                    "audioStatus" -> result.success(audioStatus())
+                    "pauseAudio" -> { if (audioState == "playing") { player?.pause(); audioState = "paused" }; result.success(null) }
+                    "resumeAudio" -> { if (audioState == "paused") { player?.start(); audioState = "playing" }; result.success(null) }
+                    "seekAudio" -> {
+                        if (audioState == "playing" || audioState == "paused") {
+                            val position = (call.argument<Number>("position")?.toInt() ?: 0).coerceIn(0, audioDuration)
+                            player?.seekTo(position); audioPosition = position
+                        }
+                        result.success(null)
+                    }
+                    "audioKey" -> {
+                        val identity = call.argument<String>("identity") ?: error("Identidade ausente")
+                        result.success(MessageDigest.getInstance("SHA-256").digest(identity.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 0xff) })
                     }
                     "shareAudio" -> {
                         val f = File(call.argument<String>("path")!!).canonicalFile

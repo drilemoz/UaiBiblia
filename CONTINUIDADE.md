@@ -1,8 +1,16 @@
 # Uai Bíblia — continuidade
 
-Base: `0.1.0-alpha.9+9`. Versão atual: `0.1.0-alpha.10+10` (CI usa o número da execução como build Android). Flutter/Dart, Android/Kotlin, ID `br.com.uai.uai_biblia`, SDK 36. Preservado o workflow único e os APKs universal, ARM 32/64 e x86_64.
+Base: `0.1.0-alpha.10+10`. Versão atual: `0.1.0-alpha.11+11` (CI usa o número da execução como build Android). Flutter/Dart, Android/Kotlin, ID `br.com.uai.uai_biblia`, SDK 36. Preservado o workflow único e os APKs universal, ARM 32/64 e x86_64.
 
-## Entregue
+## Alpha.11
+- `lib/gemini_reader.dart`: controle de reprodução, timeline estimada, segmentação e proteção contra resultados obsoletos.
+- `lib/main.dart`: player Gemini na leitura, destaque/rolagem e ações dos versículos.
+- `lib/online.dart`: cache WAV por SHA-256, histórico de diagnóstico e diálogo de explicações.
+- `native/MainActivity.kt`: estado, duração, posição, pausa, retomada e seek do MediaPlayer; SHA-256 para cache.
+- 13 testes Python aprovados; novos testes Dart preparados (timeline, segmentação, cancelamento, métricas e histórico). Verificações estruturais de Dart/Kotlin, YAML, Bash e JSON realizadas.
+- Validação real do Gemini, sincronização, reprodução, temas e compilação Android pendentes no dispositivo/CI. Cancelamento local não interrompe a requisição HTTP já enviada; a sincronização é estimada, não palavra por palavra.
+
+## Entregue na alpha.10 (preservado)
 - `lib/al_core/`: contrato local/remoto, persistência, avisos, Sobre e apoio.
 - `lib/main.dart`: integração com ciclo de vida, navegação inicial, Ajustes e versão instalada.
 - `lib/update_center.dart`: persistência de notas de release.

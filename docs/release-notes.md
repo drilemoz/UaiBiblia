@@ -1,13 +1,15 @@
-## Uai Bíblia 0.1.0-alpha.10
+## Uai Bíblia 0.1.0-alpha.11
 
 ### Novidades
-- Central Sobre e apoio, com doações voluntárias por chave Pix, contatos oficiais, mural de apoiadores, catálogo e comunicados.
-- Avisos de boas-vindas e de atualização registrados localmente por instalação/compilação.
+- Narração Gemini diretamente na tela de leitura, com reprodução automática, controles compactos, destaque e acompanhamento aproximado dos versículos.
+- Explicações em pop-up rolável com ações de copiar, compartilhar, ouvir offline e fechar.
+- Histórico de uso e diagnóstico nas configurações Gemini, sem detalhes técnicos na leitura.
 
 ### Melhorias
-- AL Sistemas Core com configuração local, contrato JSON v1, cache e integração futura com o portal.
-- Contatos e compartilhamento pela integração Android existente. Avisos limitados à tela inicial, com preferência para silenciar mensagens opcionais.
+- Cache reutilizável de narrações por texto, modelo e voz, com limite de armazenamento.
+- Pausa, busca temporal, saltos de 10 segundos e compartilhamento da parte de áudio.
+- Capítulos longos divididos em partes preservando os versículos.
 
 ### Correções
-- Publicação de notas específicas da versão no GitHub, além das instruções de instalação.
-- Preservação das notas da atualização para consulta após a instalação.
+- Prevenção de reprodução tardia após fechar a narração ou trocar de capítulo.
+- Tratamento de erros de geração e reprodução sem abandonar a leitura.
