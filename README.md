@@ -1,4 +1,4 @@
-# Uai Bíblia — 0.1.0-alpha.11
+# Uai Bíblia — 0.1.0-alpha.12
 
 Leitor bíblico Android em Flutter. App ID: `br.com.uai.uai_biblia`. Android compile/target 36, min 24. Flutter 3.50.0, Java 17.
 
@@ -104,3 +104,10 @@ Testes locais executados: 3 testes Python de conversão (dados sintéticos); ver
 - Sem dependências novas. Mantidos AL Sistemas Core, modelos personalizados, assinatura, SDK 36 e workflow único.
 
 Validação local da alpha.11: 13 testes Python aprovados; estrutura dos delimitadores Dart/Kotlin, YAML, Bash, JSON e versão verificada. Novos testes Dart em `test/gemini_reader_test.dart` (timeline, segmentação, métricas, cancelamento e histórico) ainda não executados por ausência do Flutter/SDK Android.
+
+
+## Alpha.12 — correção do release 11
+- O log do GitHub Actions confirma sucesso na preparação do SDK 36, assinatura, traduções e dependências. O job parou no `flutter analyze --no-fatal-infos` com 1 warning de importação não utilizada em `test/gemini_reader_test.dart` e 8 informações de depreciação de `material.dart`; os testes Flutter e o build não chegaram a executar.
+- Removida a importação não utilizada. Mantido o Flutter 3.50.0 e o controle de warnings/erros no workflow. As informações de depreciação não exigem migração imediata para corrigir esta falha.
+- Corrigidos testes institucionais que dependiam da versão atual em cenários históricos; o build padrão dos testes acompanha `sourceBuild`. Atualizadas notas locais de release e o portal oficial para https://alsistemas.iguatama.online.
+- Validação local: 13 testes Python, JSON/YAML, sintaxe Bash e consistência da versão. Flutter e SDK Android indisponíveis; análise Dart, testes Flutter e APK precisam ser validados em nova execução do CI.

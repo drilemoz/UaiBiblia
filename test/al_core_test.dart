@@ -10,13 +10,13 @@ import 'package:uai_biblia/al_core/ui.dart';
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   final now=DateTime.utc(2026,12,1,12);
-  CoreController controller(SharedPreferences p,{String version=sourceVersion,int build=10,bool existing=false,String url='',FetchConfig? fetch})=>CoreController(p,version:version,build:build,abis:[],existingInstall:existing,url:url,fetch:fetch??fetchConfig);
+  CoreController controller(SharedPreferences p,{String version=sourceVersion,int build=sourceBuild,bool existing=false,String url='',FetchConfig? fetch})=>CoreController(p,version:version,build:build,abis:[],existingInstall:existing,url:url,fetch:fetch??fetchConfig);
   Map<String,dynamic> remote(){final data=CoreConfig.local().data;data['configVersion']=1;return data;}
   Map<String,dynamic> announcement(String id,{String frequency='once',String? expires})=>{'id':id,'title':'Teste','message':'Teste sintético','priority':'normal','publishedAt':'2026-11-30T00:00:00Z','expiresAt':expires,'frequency':frequency,'dismissible':true,'appIds':[appId]};
   test('fresh launch, re-open, upgrade and previous version',() async {
     SharedPreferences.setMockInitialValues({});final p=await SharedPreferences.getInstance();
-    final c=controller(p);expect(c.nextNotice()?.kind,'welcome');await c.acknowledge(c.nextNotice()!);expect(c.nextNotice(),isNull);c.dispose();
-    final next=controller(p,version:'0.1.0-alpha.11',build:11);expect(next.nextNotice()?.kind,'update');expect(next.nextNotice()?.previous,'$sourceVersion+10');await next.acknowledge(next.nextNotice()!);expect(next.nextNotice(),isNull);next.dispose();
+    final c=controller(p,version:'0.1.0-alpha.10',build:10);expect(c.nextNotice()?.kind,'welcome');await c.acknowledge(c.nextNotice()!);expect(c.nextNotice(),isNull);c.dispose();
+    final next=controller(p,version:'0.1.0-alpha.11',build:11);expect(next.nextNotice()?.kind,'update');expect(next.nextNotice()?.previous,'0.1.0-alpha.10+10');await next.acknowledge(next.nextNotice()!);expect(next.nextNotice(),isNull);next.dispose();
   });
   test('legacy installation never invents previous version or shows welcome',() async {
     SharedPreferences.setMockInitialValues({});final c=controller(await SharedPreferences.getInstance(),existing:true);expect(c.nextNotice()?.kind,'update');expect(c.nextNotice()?.previous,'Não registrada');c.dispose();
@@ -30,7 +30,7 @@ void main(){
   test('supporter privacy and announcement expiry/version targeting',(){
     final data=remote();data['supporters']=[{'id':'private','authorized':false,'anonymous':false,'name':'Private'},{'id':'anonymous','authorized':true,'anonymous':true,'name':'Private','amount':42}];
     data['announcements']=[announcement('active'),announcement('expired',expires:'2026-12-01T00:00:00Z'),{...announcement('future'),'minVersion':'0.1.0-alpha.11'}];
-    final c=CoreConfig.parse(jsonEncode(data));expect(c.supporters.length,1);expect(c.supporters.first.containsKey('name'),isFalse);expect(c.supporters.first.containsKey('amount'),isFalse);expect(c.announcements(now,sourceVersion).map((a)=>a['id']),['active']);
+    final c=CoreConfig.parse(jsonEncode(data));expect(c.supporters.length,1);expect(c.supporters.first.containsKey('name'),isFalse);expect(c.supporters.first.containsKey('amount'),isFalse);expect(c.announcements(now,'0.1.0-alpha.10').map((a)=>a['id']),['active']);
   });
   test('cache, timeout/failure fallback, throttling and rollback',() async {
     SharedPreferences.setMockInitialValues({});final p=await SharedPreferences.getInstance();var calls=0;var raw=jsonEncode(remote());
@@ -42,7 +42,7 @@ void main(){
   });
   test('once, repeat, dismiss and silence',() async {
     final data=remote();data['announcements']=[announcement('daily',frequency:'daily')];
-    SharedPreferences.setMockInitialValues({'al_core_installed':'$sourceVersion+10','al_core_cache':jsonEncode(data)});final c=controller(await SharedPreferences.getInstance());
+    SharedPreferences.setMockInitialValues({'al_core_installed':'$sourceVersion+$sourceBuild','al_core_cache':jsonEncode(data)});final c=controller(await SharedPreferences.getInstance());
     expect(c.nextNotice(clock:now)?.kind,'announcement');await c.markAnnouncement('daily',now:now);expect(c.nextNotice(clock:now),isNull);expect(c.nextNotice(clock:now.add(const Duration(days:1))),isNotNull);
     await c.markAnnouncement('daily',dismiss:true,now:now);expect(c.nextNotice(clock:now.add(const Duration(days:2))),isNull);await c.setOptionalDisabled(true);expect(c.optionalDisabled,isTrue);c.dispose();
   });

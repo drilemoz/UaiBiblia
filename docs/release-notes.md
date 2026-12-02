@@ -1,6 +1,12 @@
-## Uai Bíblia 0.1.0-alpha.11
+## Uai Bíblia 0.1.0-alpha.12
 
-### Novidades
+### Correções
+- Removida a importação não utilizada em `test/gemini_reader_test.dart`, que interrompia `flutter analyze` no release 11.
+- Testes do AL Sistemas Core com versões históricas fixas nos cenários de migração e de compatibilidade de comunicados, evitando regressões ao incrementar a versão.
+- Atualizados o portal institucional e as notas locais da versão.
+- Mantidas as verificações do workflow: warnings e erros continuam bloqueando a publicação; informações de depreciação não são fatais.
+
+### Recursos da alpha.11 preservados
 - Narração Gemini diretamente na tela de leitura, com reprodução automática, controles compactos, destaque e acompanhamento aproximado dos versículos.
 - Explicações em pop-up rolável com ações de copiar, compartilhar, ouvir offline e fechar.
 - Histórico de uso e diagnóstico nas configurações Gemini, sem detalhes técnicos na leitura.
