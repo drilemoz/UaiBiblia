@@ -2,8 +2,8 @@ import 'dart:convert';
 
 const appId = 'br.com.uai.uai_biblia';
 const appName = 'Uai Bíblia';
-const sourceVersion = '0.1.0-alpha.14';
-const sourceBuild = 14;
+const sourceVersion = '0.1.0-alpha.15';
+const sourceBuild = 15;
 const portal = 'https://alsistemas.iguatama.online';
 const developerSite = 'https://adriedsonlemos.vercel.app';
 const developerName = 'Adriedson Lemos';
@@ -14,10 +14,11 @@ const whatsapp = 'https://wa.me/5537998747642';
 const whatsappNumber = '+55 37 99874-7642';
 const endpoint = String.fromEnvironment('AL_CORE_ENDPOINT');
 const privacyUrl = String.fromEnvironment('AL_CORE_PRIVACY_URL');
-const localNotes = '''Narração Gemini integrada à leitura, com acompanhamento aproximado dos versículos e cache de áudio; explicações em pop-up e diagnóstico nos ajustes (alpha.11).
-Correções da alpha.12: importação não utilizada removida dos testes, testes institucionais independentes da versão e notas locais atualizadas. Portal institucional atualizado.
-Alpha.13: testes da tela Sobre e do mural separados por tema, com navegação e rolagem explícitas; recursos do aplicativo preservados.
-Alpha.14: barra de leitura com ícones e rótulos, ação Explicar para capítulos e seleções, pop-up mais amplo com formatação das explicações e player compacto.''';
+const localNotes = '''### Novidades
+- Painel Texto exclusivo, com prévia, tamanho, espaçamento, fonte, alinhamento e restauração do padrão.
+- Comparação de traduções configurável, vertical ou lado a lado, com inversão e preferências salvas.
+- Aviso de atualização compacto, com formatação de títulos e listas e apenas as notas da versão atual.
+- Histórico anterior separado e disponível offline na tela Sobre e no GitHub.''';
 
 bool safeHttps(String? value) {
   if (value == null || value.length > 2048 || RegExp(r'[\s\\]').hasMatch(value)) return false;

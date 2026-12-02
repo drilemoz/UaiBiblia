@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'online.dart';
+import 'explanation_format.dart';
+import 'release_notes.dart';
 
 String mb(int bytes)=>'${(bytes/1048576).toStringAsFixed(1)} MB';
 bool validRange(String? value,int offset,int size)=>value=='bytes $offset-${size-1}/$size';
@@ -165,7 +167,7 @@ class UpdateCenter extends StatelessWidget {
         Row(children:[Expanded(child:Text('${mb(m.received)} / ${mb(r.size)}')),Text('${(m.progress*100).floor()}%')]),
         if(m.downloading&&m.speed>0)Text('${(m.speed/1024).toStringAsFixed(0)} KB/s • ~${((r.size-m.received)/m.speed).ceil()} s restantes'),
         const SizedBox(height:10),Row(children:[Expanded(child:FilledButton.icon(onPressed:m.validating?null:m.downloading?m.pause:m.busy?null:m.ready?m.install:()=>m.download(),icon:Icon(m.downloading?Icons.pause:m.ready?Icons.install_mobile:Icons.download),label:Text(m.validating?'Validando':m.downloading?'Pausar':m.ready?'Instalar':m.received>0?'Continuar':'Baixar'))),if(m.received>0&&!m.downloading)IconButton(onPressed:m.busy?null:()async{final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Remover download?'),content:const Text('O arquivo será apagado. A versão instalada e seus dados serão preservados.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancelar')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Remover'))]));if(yes==true)await m.discard();},icon:const Icon(Icons.delete_outline),tooltip:'Remover download')]),
-        ExpansionTile(tilePadding:EdgeInsets.zero,title:const Text('Notas da versão'),children:[SelectableText(r.notes.isEmpty?'Sem notas publicadas.':r.notes)]),
+        ExpansionTile(tilePadding:EdgeInsets.zero,title:const Text('Notas da versão'),children:[ExplanationContent(text:currentReleaseNotes(r.notes))]),
       ]))),
       const SizedBox(height:8),Text('Preferências',style:theme.textTheme.titleMedium),
       SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Verificar automaticamente'),subtitle:const Text('Ao abrir ou retornar ao aplicativo'),value:m.autoCheck,onChanged:m.setAutoCheck),

@@ -1,0 +1,35 @@
+## Uai Bíblia 0.1.0-alpha.14
+
+### Novidades
+- Barra de leitura com ícones e rótulos, incluindo Explicar capítulo ou seleção com Gemini.
+- Pop-up de explicação com margens menores, títulos formatados, negrito, listas, texto selecionável e botão Fechar fixo.
+- Cópia, compartilhamento e voz offline sem os marcadores Markdown comuns.
+- Player Gemini mais compacto, com ação para explicar o trecho narrado. Diagnóstico permanece nos ajustes.
+
+### Histórico da alpha.13
+
+### Correção desta versão
+- Separados os testes da tela Sobre e do mural por tema, com verificação de luminosidade e rolagem explícita. O release 12 passou na análise, mas falhou em um teste de interface antes do build.
+- Preservados os recursos existentes, as verificações obrigatórias e a distribuição dos quatro APKs.
+
+### Histórico da alpha.12
+
+### Correções
+- Removida a importação não utilizada em `test/gemini_reader_test.dart`, que interrompia `flutter analyze` no release 11.
+- Testes do AL Sistemas Core com versões históricas fixas nos cenários de migração e de compatibilidade de comunicados, evitando regressões ao incrementar a versão.
+- Atualizados o portal institucional e as notas locais da versão.
+- Mantidas as verificações do workflow: warnings e erros continuam bloqueando a publicação; informações de depreciação não são fatais.
+
+### Recursos da alpha.11 preservados
+- Narração Gemini diretamente na tela de leitura, com reprodução automática, controles compactos, destaque e acompanhamento aproximado dos versículos.
+- Explicações em pop-up rolável com ações de copiar, compartilhar, ouvir offline e fechar.
+- Histórico de uso e diagnóstico nas configurações Gemini, sem detalhes técnicos na leitura.
+
+### Melhorias
+- Cache reutilizável de narrações por texto, modelo e voz, com limite de armazenamento.
+- Pausa, busca temporal, saltos de 10 segundos e compartilhamento da parte de áudio.
+- Capítulos longos divididos em partes preservando os versículos.
+
+### Correções
+- Prevenção de reprodução tardia após fechar a narração ou trocar de capítulo.
+- Tratamento de erros de geração e reprodução sem abandonar a leitura.

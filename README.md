@@ -1,4 +1,4 @@
-# Uai Bíblia — 0.1.0-alpha.14
+# Uai Bíblia — 0.1.0-alpha.15
 
 Leitor bíblico Android em Flutter. App ID: `br.com.uai.uai_biblia`. Android compile/target 36, min 24. Flutter 3.50.0, Java 17.
 
@@ -125,3 +125,9 @@ Validação local da alpha.11: 13 testes Python aprovados; estrutura dos delimit
 - Pop-up com margem externa de 12 dp, interna de 14 dp, cabeçalho com referência, conteúdo rolável e ações fixas. Títulos, negrito, itálico, listas, citações e divisores Markdown comuns são renderizados localmente; cópia, compartilhamento e TTS usam texto limpo. Sem HTML ou renderização remota; não é um interpretador Markdown completo.
 - Player com barra de progresso mais baixa e ações adaptáveis. Diagnóstico de uso continua nos ajustes; modelos, cache e atualizador preservados.
 - Versão `0.1.0-alpha.14+14`, sem novas dependências. Novos testes de formatação e barra (6 cenários) aguardam Flutter/CI; validação local Python e integridade do ZIP. Não houve compilação Flutter/Android neste ambiente.
+
+## Alpha.15 — refinamento da leitura
+- Texto abre painel próprio, com prévia e restauração; ajustes gerais permanecem na engrenagem. Preferências persistem localmente.
+- Comparação usa apenas traduções instaladas, apresenta as duas identificadas, permite inversão e layout vertical/lado a lado (vertical automático em largura inferior a 300 dp na área de conteúdo).
+- Notas atuais formatadas no aviso e atualizador. Histórico anterior em `docs/release-history.md` (asset offline) e GitHub. Notas armazenadas originais são preservadas.
+- Versão `0.1.0-alpha.15+15`; sem dependências novas. Flutter/Android SDK indisponíveis no ambiente local; build e testes Dart pendentes.

@@ -1,6 +1,11 @@
 # Uai Bíblia — continuidade
 
-Base: `0.1.0-alpha.13+13`. Versão atual: `0.1.0-alpha.14+14` (CI usa o número da execução como build Android). Flutter/Dart, Android/Kotlin, ID `br.com.uai.uai_biblia`, SDK 36. Preservado o workflow único e os APKs universal, ARM 32/64 e x86_64.
+Base: `0.1.0-alpha.14+14`. Versão atual: `0.1.0-alpha.15+15` (CI usa o número da execução como build Android). Flutter/Dart, Android/Kotlin, ID `br.com.uai.uai_biblia`, SDK 36. Preservado o workflow único e os APKs universal, ARM 32/64 e x86_64.
+
+## Alpha.15
+- `reader_preferences.dart`: painel de aparência e comparação responsiva. `main.dart`: rotas separadas, persistência de alinhamento e comparação, inversão de traduções preservando o último versículo registrado quando correspondente.
+- `release_notes.dart`: isolamento de notas atuais de releases legados. `al_core/ui.dart` e `update_center.dart`: formatação reutilizada, aviso compacto e histórico separado. `docs/release-history.md` preserva as notas anteriores e é incluído como asset.
+- Novos testes de preferências, layout e notas; SDK 36, workflow e distribuição preservados. Validação Flutter/Android pendente por ausência do SDK local.
 
 ## Alpha.14
 - `lib/reader_toolbar.dart`: barra de sete ações com rótulos sob os ícones, estados ativos e rolagem quando necessário. `lib/main.dart`: Explicar capítulo, seleção ou trecho narrado; proteção contra pop-ups duplicados e player mais compacto.
