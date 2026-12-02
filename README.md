@@ -1,4 +1,4 @@
-# Uai Bíblia — 0.1.0-alpha.13
+# Uai Bíblia — 0.1.0-alpha.14
 
 Leitor bíblico Android em Flutter. App ID: `br.com.uai.uai_biblia`. Android compile/target 36, min 24. Flutter 3.50.0, Java 17.
 
@@ -117,3 +117,11 @@ Validação local da alpha.11: 13 testes Python aprovados; estrutura dos delimit
 - O teste anterior reutilizava a mesma árvore e navegava até o mural nos dois temas; a posição de rolagem preservada é uma causa provável. Agora há um teste independente por tema, com verificação da luminosidade real, identificação e versão do app, navegação para o mural vazio, retorno e rolagem explícita para o cabeçalho.
 - Mantidas as funcionalidades e o workflow com análise e testes obrigatórios. Nenhuma dependência adicionada. Versão `0.1.0-alpha.13+13`.
 - Verificação local: 13 testes Python e estrutura/versão/ZIP; Flutter e SDK Android indisponíveis. A execução da nova suíte (34 testes esperados) e a geração dos APKs ainda devem ser confirmadas no CI.
+
+
+## Alpha.14 — leitura e explicações Gemini
+- Barra com sete ações identificadas: Versão, Offline, Gemini, Explicar, Texto, Comparar e Fundo. Ícones acima dos rótulos, estado ativo e rolagem horizontal em telas estreitas ou fontes ampliadas.
+- Explicar usa o capítulo inteiro ou os versículos selecionados; o player também permite explicar o trecho narrado. A narração é interrompida ao abrir a explicação, preservando o capítulo e evitando sobreposição de vozes. Bloqueio de diálogos duplicados.
+- Pop-up com margem externa de 12 dp, interna de 14 dp, cabeçalho com referência, conteúdo rolável e ações fixas. Títulos, negrito, itálico, listas, citações e divisores Markdown comuns são renderizados localmente; cópia, compartilhamento e TTS usam texto limpo. Sem HTML ou renderização remota; não é um interpretador Markdown completo.
+- Player com barra de progresso mais baixa e ações adaptáveis. Diagnóstico de uso continua nos ajustes; modelos, cache e atualizador preservados.
+- Versão `0.1.0-alpha.14+14`, sem novas dependências. Novos testes de formatação e barra (6 cenários) aguardam Flutter/CI; validação local Python e integridade do ZIP. Não houve compilação Flutter/Android neste ambiente.

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'explanation_format.dart';
 
 const native=MethodChannel('uai_biblia/native');
 const updateRepo=String.fromEnvironment('UPDATE_REPO');
@@ -104,7 +105,7 @@ class Gemini {
     final selected=clean(model??textModel);
     final watch=Stopwatch()..start();
     try {
-    final data=await requestJson(Uri.https('generativelanguage.googleapis.com','/v1beta/models/$selected:generateContent'),key:k,body:{'generationConfig':explanationConfig(selected),'contents':[{'parts':[{'text':'Explique em português brasileiro a passagem abaixo. Separe significado textual, contexto histórico quando conhecido e possíveis interpretações religiosas, sem afirmar uma tradição como única verdade. Não invente fontes. Seja claro e conciso.\nReferência: $reference\nTexto: $text'}]}]});
+    final data=await requestJson(Uri.https('generativelanguage.googleapis.com','/v1beta/models/$selected:generateContent'),key:k,body:{'generationConfig':explanationConfig(selected),'contents':[{'parts':[{'text':'Explique em português brasileiro a passagem abaixo. Separe significado textual, contexto histórico quando conhecido e possíveis interpretações religiosas, sem afirmar uma tradição como única verdade. Não invente fontes. Seja claro e conciso. Organize em seções curtas com títulos Markdown (##), parágrafos e listas somente quando úteis. Não use tabelas, HTML ou blocos de código.\nReferência: $reference\nTexto: $text'}]}]});
     final candidates=data['candidates'] as List? ?? [];
     final parts=candidates.isEmpty?<dynamic>[]:(candidates.first['content']?['parts'] as List? ?? []);
     final answer=parts.whereType<Map>().where((p)=>p['thought']!=true).map((p)=>p['text']??'').join('\n').trim();if(answer.isEmpty)throw Exception('O Gemini não retornou uma explicação.');await GeminiUsage.record(prefs,'Explicação',selected,watch.elapsedMilliseconds,tokens:usageNumbers(data['usageMetadata']));return answer;
@@ -188,24 +189,53 @@ class _PassageAIState extends State<PassageAI> {
     final epoch=++voiceEpoch;
     if(listening){setState(()=>listening=false);await tts.stop();return;}
     setState(()=>listening=true);
-    try{await tts.setLanguage('pt-BR');await tts.awaitSpeakCompletion(true);if(mounted&&epoch==voiceEpoch)await tts.speak(answer!);}
+    try{await tts.setLanguage('pt-BR');await tts.awaitSpeakCompletion(true);if(mounted&&epoch==voiceEpoch)await tts.speak(explanationPlainText(answer!));}
     catch(_){if(mounted&&epoch==voiceEpoch)setState(()=>error='Voz offline indisponível.');}
     finally{if(mounted&&epoch==voiceEpoch)setState(()=>listening=false);}
   }
   @override void dispose(){voiceEpoch++;unawaited(tts.stop());super.dispose();}
-  @override Widget build(BuildContext context)=>AlertDialog(
-    title:const Row(children:[Icon(Icons.auto_awesome),SizedBox(width:10),Expanded(child:Text('Explicação Gemini'))]),
-    content:SizedBox(width:460,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text(widget.label,style:Theme.of(context).textTheme.titleSmall),const SizedBox(height:12),
-      if(busy)...[const LinearProgressIndicator(),const SizedBox(height:8),const Text('Preparando explicação…')],
-      if(error!=null)Text(error!,style:TextStyle(color:Theme.of(context).colorScheme.error)),
-      if(answer!=null)...[SelectableText(answer!),const SizedBox(height:12),Text('Gerado por IA. Confira com o texto bíblico.',style:Theme.of(context).textTheme.bodySmall)],
-    ]))),
-    actions:[if(answer!=null)Row(mainAxisAlignment:MainAxisAlignment.end,children:[
-      IconButton(tooltip:'Copiar explicação',onPressed:()async{await Clipboard.setData(ClipboardData(text:answer!));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Explicação copiada.')));},icon:const Icon(Icons.copy)),
-      IconButton(tooltip:'Compartilhar explicação',onPressed:()async{try{await native.invokeMethod<void>('shareText',{'text':'${widget.label}\n${answer!}'});}catch(e){if(mounted)setState(()=>error=friendly(e));}},icon:const Icon(Icons.share_outlined)),
-      IconButton(tooltip:listening?'Parar leitura':'Ouvir explicação offline',onPressed:listen,icon:Icon(listening?Icons.stop:Icons.volume_up_outlined)),
-    ]),if(error!=null&&!busy&&answer==null)TextButton(onPressed:run,child:const Text('Tentar novamente')),FilledButton(onPressed:()=>Navigator.pop(context),child:const Text('Fechar'))]);
+  @override Widget build(BuildContext context){
+    final theme=Theme.of(context);
+    final colors=theme.colorScheme;
+    return Dialog(
+      insetPadding:const EdgeInsets.symmetric(horizontal:12,vertical:16),
+      constraints:const BoxConstraints(maxWidth:560),
+      clipBehavior:Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(context).height*.85),
+        child:Column(mainAxisSize:MainAxisSize.min,children:[
+          Padding(padding:const EdgeInsets.fromLTRB(14,14,14,10),child:Row(children:[
+            Icon(Icons.auto_awesome,color:colors.primary,size:24),const SizedBox(width:10),
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text('Explicação Gemini',style:theme.textTheme.titleLarge),
+              const SizedBox(height:2),Text(widget.label,style:theme.textTheme.bodySmall),
+            ])),
+          ])),
+          const Divider(height:1),
+          Flexible(child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(14,10,14,12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+            if(busy)...[const LinearProgressIndicator(minHeight:3),const SizedBox(height:10),const Text('Preparando explicação…')],
+            if(error!=null)...[Text(error!,style:TextStyle(color:colors.error)),if(!busy&&answer==null)Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:run,icon:const Icon(Icons.refresh),label:const Text('Tentar novamente')))],
+            if(answer!=null)...[ExplanationContent(text:answer!),const SizedBox(height:6),Text('Gerado por IA. Confira com o texto bíblico.',style:theme.textTheme.bodySmall?.copyWith(color:colors.onSurfaceVariant))],
+          ]))),
+          const Divider(height:1),
+          Padding(padding:const EdgeInsets.fromLTRB(8,4,10,6),child:LayoutBuilder(builder:(ctx,constraints){
+            final tools=<Widget>[
+              if(answer!=null)...[
+                IconButton(tooltip:'Copiar explicação',onPressed:()async{await Clipboard.setData(ClipboardData(text:explanationPlainText(answer!)));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Explicação copiada.')));},icon:const Icon(Icons.copy_outlined)),
+                IconButton(tooltip:'Compartilhar explicação',onPressed:()async{try{await native.invokeMethod<void>('shareText',{'text':'${widget.label}\n${explanationPlainText(answer!)}'});}catch(e){if(mounted)setState(()=>error=friendly(e));}},icon:const Icon(Icons.share_outlined)),
+                IconButton(tooltip:listening?'Parar leitura':'Ouvir explicação offline',onPressed:listen,icon:Icon(listening?Icons.stop:Icons.volume_up_outlined)),
+              ],
+            ];
+            final close=FilledButton(onPressed:()=>Navigator.pop(context),child:const Text('Fechar'));
+            if(constraints.maxWidth<260||MediaQuery.textScalerOf(context).scale(14)>20){
+              return Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[if(tools.isNotEmpty)Wrap(alignment:WrapAlignment.center,children:tools),close]);
+            }
+            return Row(children:[...tools,const Spacer(),close]);
+          })),
+        ]),
+      ),
+    );
+  }
 }
 
 class ReleaseUpdate {final String tag,url,name,notes;final int code,size;final String? digest;const ReleaseUpdate(this.tag,this.url,this.name,this.notes,this.code,this.size,{this.digest});}

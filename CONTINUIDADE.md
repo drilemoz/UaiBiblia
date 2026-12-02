@@ -1,6 +1,12 @@
 # Uai Bíblia — continuidade
 
-Base: `0.1.0-alpha.12+12`. Versão atual: `0.1.0-alpha.13+13` (CI usa o número da execução como build Android). Flutter/Dart, Android/Kotlin, ID `br.com.uai.uai_biblia`, SDK 36. Preservado o workflow único e os APKs universal, ARM 32/64 e x86_64.
+Base: `0.1.0-alpha.13+13`. Versão atual: `0.1.0-alpha.14+14` (CI usa o número da execução como build Android). Flutter/Dart, Android/Kotlin, ID `br.com.uai.uai_biblia`, SDK 36. Preservado o workflow único e os APKs universal, ARM 32/64 e x86_64.
+
+## Alpha.14
+- `lib/reader_toolbar.dart`: barra de sete ações com rótulos sob os ícones, estados ativos e rolagem quando necessário. `lib/main.dart`: Explicar capítulo, seleção ou trecho narrado; proteção contra pop-ups duplicados e player mais compacto.
+- `lib/explanation_format.dart`: parser local de títulos, parágrafos, negrito, itálico, listas, citações e divisores, sem HTML; texto limpo para copiar, compartilhar e ouvir. `lib/online.dart`: diálogo de largura adaptável, margens reduzidas, cabeçalho com referência e controles fixos. Narração interrompida antes da explicação para evitar conflitos de voz.
+- `test/reader_presentation_test.dart`: 6 novos cenários (formatação, temas, barra responsiva e acionamento). Preservados testes e workflow anteriores. Versão e notas locais/remotas atualizadas; nenhuma nova dependência.
+- Validação local: 13 testes Python, consistência de versão e ZIP, verificação estrutural. Flutter/SDK Android indisponíveis; testes Dart, build e visualização em aparelho ainda pendentes. A sincronização da narração continua aproximada.
 
 ## Alpha.13
 - Release 12: SDK, assinatura, traduções, dependências e análise Flutter aprovados (8 infos não fatais); 32 testes Flutter passaram e 1 falhou na linha 66 de `test/al_core_test.dart`, ao procurar o nome do app na tela Sobre. O build APK não iniciou.

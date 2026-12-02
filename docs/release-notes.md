@@ -1,4 +1,12 @@
-## Uai Bíblia 0.1.0-alpha.13
+## Uai Bíblia 0.1.0-alpha.14
+
+### Novidades
+- Barra de leitura com ícones e rótulos, incluindo Explicar capítulo ou seleção com Gemini.
+- Pop-up de explicação com margens menores, títulos formatados, negrito, listas, texto selecionável e botão Fechar fixo.
+- Cópia, compartilhamento e voz offline sem os marcadores Markdown comuns.
+- Player Gemini mais compacto, com ação para explicar o trecho narrado. Diagnóstico permanece nos ajustes.
+
+### Histórico da alpha.13
 
 ### Correção desta versão
 - Separados os testes da tela Sobre e do mural por tema, com verificação de luminosidade e rolagem explícita. O release 12 passou na análise, mas falhou em um teste de interface antes do build.
