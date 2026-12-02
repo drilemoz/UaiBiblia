@@ -1,4 +1,4 @@
-# Uai Bíblia — 0.1.0-alpha.17
+# Uai Bíblia — 0.1.0-alpha.18
 
 Leitor bíblico Android em Flutter. App ID: `br.com.uai.uai_biblia`. Android compile/target 36, min 24. Flutter 3.50.0, Java 17.
 
@@ -146,3 +146,8 @@ Validação local da alpha.11: 13 testes Python aprovados; estrutura dos delimit
 - O devocional reutiliza o versículo diário e perguntas fixas de reflexão. Nenhum texto bíblico ou interpretação gerado por IA, nenhuma nova requisição de rede.
 - Os dados ficam em SharedPreferences (`reading_plan_v1`, schema 1); não há sincronização entre dispositivos. As visitas antigas não são convertidas em leituras confirmadas.
 - Quatro novos testes Dart de lógica preparados; 13 testes Python executados localmente. Flutter analyze, Flutter test e build Android pendentes no CI. SDK 36, workflow e APKs preservados.
+
+## Alpha.18 — correção da análise Dart
+- Logs do release 17: três erros em `lib/main.dart:333` (`expected_token` e dois `expected_class_member`), provocados por um parêntese excedente no método `homeShortcut`. As 14 informações de depreciação não são fatais.
+- Reescrito somente o método em formato multilinha, preservando os widgets e parâmetros. Os planos de leitura e demais funcionalidades da alpha.17 permanecem intactos.
+- Versão `0.1.0-alpha.18+18`. Workflow, dependências, assinatura, SDK 36 e quatro APKs preservados. Testes Python e verificações estáticas locais; Flutter analyze, Flutter test e compilação ainda dependem do CI.

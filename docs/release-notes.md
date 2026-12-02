@@ -1,7 +1,6 @@
-## Uai Bíblia 0.1.0-alpha.17
+## Uai Bíblia 0.1.0-alpha.18
 
-### Novidades
-- Planos de leitura offline: Bíblia completa, Novo Testamento, Salmos e sete capítulos de fé e esperança.
-- Meta diária ajustável, progresso por plano, sequência de dias e próximas leituras.
-- Confirmação manual de capítulo lido, com opção de desfazer, independente da tradução.
-- Devocional diário com passagem bíblica real e perguntas para reflexão, sem IA ou internet.
+### Correções
+- Corrigido erro de sintaxe nos atalhos da tela inicial que impedia a análise Dart na alpha.17.
+- Reorganizado o componente de atalho em uma estrutura legível, sem mudança visual ou funcional.
+- Preservados os planos de leitura, metas, devocional e demais recursos existentes.

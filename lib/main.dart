@@ -330,7 +330,32 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
       const SizedBox(height:6),Text('Leitura offline • ${bible.books.length} livros',style:Theme.of(pageContext).textTheme.bodySmall),
     ]);
   }
-  Widget homeShortcut(IconData icon,String label,VoidCallback onTap)=>Card(margin:EdgeInsets.zero,clipBehavior:Clip.antiAlias,child:InkWell(onTap:onTap,child:Padding(padding:const EdgeInsets.symmetric(horizontal:4,vertical:4),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(icon,color:Theme.of(pageContext).colorScheme.primary),const SizedBox(height:4),Flexible(child:Text(label,textAlign:TextAlign.center,style:Theme.of(pageContext).textTheme.labelMedium))])))));
+  Widget homeShortcut(IconData icon, String label, VoidCallback onTap) {
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: Theme.of(pageContext).colorScheme.primary),
+              const SizedBox(height: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(pageContext).textTheme.labelMedium,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
   Widget homeStat(int count,String label)=>Expanded(child:Column(children:[Text('$count',style:Theme.of(pageContext).textTheme.titleLarge?.copyWith(color:Theme.of(pageContext).colorScheme.primary)),Text(label,textAlign:TextAlign.center,style:Theme.of(pageContext).textTheme.labelSmall)]));
   Widget reader(){final dark=paper=='dark';final bg=dark?const Color(0xff171a1d):paper=='sepia'?const Color(0xfffaf5e8):Colors.white;final fg=dark?const Color(0xffe8e5df):const Color(0xff29251f);final other=bibles[alternateId];return Column(children:[ReaderToolbar(active:{if(speaking)'Offline',if(geminiActive)'Gemini',if(compare)'Comparar'},actions:[
     VerseAction(Icons.translate,'Versão','Escolher tradução: ${bible.name}',()=>unawaited(library())),

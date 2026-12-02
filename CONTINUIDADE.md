@@ -1,6 +1,12 @@
 # Uai Bíblia — continuidade
 
-Base: `0.1.0-alpha.16+16`. Versão atual: `0.1.0-alpha.17+17` (CI usa o número da execução como build Android). Flutter/Dart, Android/Kotlin, ID `br.com.uai.uai_biblia`, SDK 36. Preservado o workflow único e os APKs universal, ARM 32/64 e x86_64.
+Base: `0.1.0-alpha.17+17`. Versão atual: `0.1.0-alpha.18+18` (CI usa o número da execução como build Android). Flutter/Dart, Android/Kotlin, ID `br.com.uai.uai_biblia`, SDK 36. Preservado o workflow único e os APKs universal, ARM 32/64 e x86_64.
+
+## Alpha.18
+- Release 17: SDK 36, assinatura, traduções e dependências aprovados. Análise Dart interrompida por três erros de sintaxe em `lib/main.dart:333`; testes Flutter e build não iniciados.
+- Corrigido o parêntese excedente em `homeShortcut`, com reescrita multilinha equivalente. Nenhum recurso removido; não foram desativados testes ou verificações do CI.
+- Notas atuais separadas do histórico; versão e build locais incrementados. Testes Python e verificações estáticas locais; análise Dart, testes Flutter e APK aguardam CI.
+- Próxima etapa funcional, após validação: anotações, favoritos por pastas e pesquisa.
 
 ## Alpha.17
 - `lib/reading_plan.dart`: planos por referências reais, progresso confirmado, meta diária, sequência e persistência JSON local versionada.
