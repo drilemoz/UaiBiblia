@@ -1,4 +1,10 @@
-## Uai Bíblia 0.1.0-alpha.12
+## Uai Bíblia 0.1.0-alpha.13
+
+### Correção desta versão
+- Separados os testes da tela Sobre e do mural por tema, com verificação de luminosidade e rolagem explícita. O release 12 passou na análise, mas falhou em um teste de interface antes do build.
+- Preservados os recursos existentes, as verificações obrigatórias e a distribuição dos quatro APKs.
+
+### Histórico da alpha.12
 
 ### Correções
 - Removida a importação não utilizada em `test/gemini_reader_test.dart`, que interrompia `flutter analyze` no release 11.

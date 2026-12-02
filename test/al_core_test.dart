@@ -58,13 +58,45 @@ void main(){
     expect(sent.first.arguments['text'],pixKey);expect(sent[1].arguments['text'],contains(pixKey));expect(sent[2].arguments['url'],whatsapp);expect(sent[3].arguments['url'],'mailto:$email');expect(sent[4].arguments['url'],portal);
     await tester.pumpWidget(const SizedBox());messenger.setMockMethodCallHandler(channel,null);messenger.setMockMethodCallHandler(SystemChannels.platform,null);
   });
-  testWidgets('about and empty supporters, both themes',(tester) async {
-    SharedPreferences.setMockInitialValues({});final c=controller(await SharedPreferences.getInstance());
-    const actions=CoreActions(MethodChannel('test/core'),'owner/repo');
-    for(final mode in [ThemeMode.light,ThemeMode.dark]){
-      await tester.pumpWidget(MaterialApp(theme:ThemeData.light(),darkTheme:ThemeData.dark(),themeMode:mode,home:AboutPage(controller:c,actions:actions,openUpdates:(){})));await tester.pumpAndSettle();
-      expect(find.text(appName),findsOneWidget);await tester.ensureVisible(find.text('Mural de apoiadores'));await tester.tap(find.text('Mural de apoiadores'));await tester.pumpAndSettle();expect(find.text('Seja um dos primeiros a apoiar nossos projetos e fazer parte dessa história.'),findsOneWidget);await tester.pageBack();await tester.pumpAndSettle();expect(tester.takeException(),isNull);
-    }
-    await tester.pumpWidget(const SizedBox());c.dispose();
-  });
+  // Each theme gets a fresh widget tree and navigator. Reusing the same
+  // MaterialApp after visiting supporters can preserve the About scroll offset.
+  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+    testWidgets('about and empty supporters: ${mode.name}', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final c = controller(await SharedPreferences.getInstance());
+      const actions = CoreActions(MethodChannel('test/core'), 'owner/repo');
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData.light(),
+        darkTheme: ThemeData.dark(),
+        themeMode: mode,
+        home: AboutPage(controller: c, actions: actions, openUpdates: () {}),
+      ));
+      await tester.pumpAndSettle();
+      final about = find.byType(AboutPage);
+      expect(about, findsOneWidget);
+      expect(Theme.of(tester.element(about)).brightness,
+          mode == ThemeMode.dark ? Brightness.dark : Brightness.light);
+      final name = find.text(appName);
+      expect(name, findsOneWidget);
+      expect(find.text('${c.version} • build ${c.build}'), findsOneWidget);
+      final supporters = find.text('Mural de apoiadores');
+      final aboutScroll = find.descendant(
+        of: about, matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(supporters, 150, scrollable: aboutScroll);
+      await tester.tap(supporters);
+      await tester.pumpAndSettle();
+      expect(find.text('Seja um dos primeiros a apoiar nossos projetos e fazer parte dessa história.'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(about, findsOneWidget);
+      // Navigation may legitimately restore the previous offset. Scroll back
+      // before checking the header instead of assuming it is still on screen.
+      await tester.scrollUntilVisible(name, -150, scrollable: aboutScroll);
+      expect(name, findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      c.dispose();
+    });
+  }
 }

@@ -1,4 +1,4 @@
-# Uai Bíblia — 0.1.0-alpha.12
+# Uai Bíblia — 0.1.0-alpha.13
 
 Leitor bíblico Android em Flutter. App ID: `br.com.uai.uai_biblia`. Android compile/target 36, min 24. Flutter 3.50.0, Java 17.
 
@@ -111,3 +111,9 @@ Validação local da alpha.11: 13 testes Python aprovados; estrutura dos delimit
 - Removida a importação não utilizada. Mantido o Flutter 3.50.0 e o controle de warnings/erros no workflow. As informações de depreciação não exigem migração imediata para corrigir esta falha.
 - Corrigidos testes institucionais que dependiam da versão atual em cenários históricos; o build padrão dos testes acompanha `sourceBuild`. Atualizadas notas locais de release e o portal oficial para https://alsistemas.iguatama.online.
 - Validação local: 13 testes Python, JSON/YAML, sintaxe Bash e consistência da versão. Flutter e SDK Android indisponíveis; análise Dart, testes Flutter e APK precisam ser validados em nova execução do CI.
+
+## Alpha.13 — correção do release 12
+- O release 12 passou na análise Flutter (8 infos de depreciação), mas parou nos testes: 32 passaram e 1 falhou em `test/al_core_test.dart:66` (`Uai Bíblia` não encontrado).
+- O teste anterior reutilizava a mesma árvore e navegava até o mural nos dois temas; a posição de rolagem preservada é uma causa provável. Agora há um teste independente por tema, com verificação da luminosidade real, identificação e versão do app, navegação para o mural vazio, retorno e rolagem explícita para o cabeçalho.
+- Mantidas as funcionalidades e o workflow com análise e testes obrigatórios. Nenhuma dependência adicionada. Versão `0.1.0-alpha.13+13`.
+- Verificação local: 13 testes Python e estrutura/versão/ZIP; Flutter e SDK Android indisponíveis. A execução da nova suíte (34 testes esperados) e a geração dos APKs ainda devem ser confirmadas no CI.

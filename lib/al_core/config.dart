@@ -2,8 +2,8 @@ import 'dart:convert';
 
 const appId = 'br.com.uai.uai_biblia';
 const appName = 'Uai Bíblia';
-const sourceVersion = '0.1.0-alpha.12';
-const sourceBuild = 12;
+const sourceVersion = '0.1.0-alpha.13';
+const sourceBuild = 13;
 const portal = 'https://alsistemas.iguatama.online';
 const developerSite = 'https://adriedsonlemos.vercel.app';
 const developerName = 'Adriedson Lemos';
@@ -15,7 +15,8 @@ const whatsappNumber = '+55 37 99874-7642';
 const endpoint = String.fromEnvironment('AL_CORE_ENDPOINT');
 const privacyUrl = String.fromEnvironment('AL_CORE_PRIVACY_URL');
 const localNotes = '''Narração Gemini integrada à leitura, com acompanhamento aproximado dos versículos e cache de áudio; explicações em pop-up e diagnóstico nos ajustes (alpha.11).
-Correções da alpha.12: importação não utilizada removida dos testes, testes institucionais independentes da versão e notas locais atualizadas. Portal institucional atualizado.''';
+Correções da alpha.12: importação não utilizada removida dos testes, testes institucionais independentes da versão e notas locais atualizadas. Portal institucional atualizado.
+Alpha.13: testes da tela Sobre e do mural separados por tema, com navegação e rolagem explícitas; recursos do aplicativo preservados.''';
 
 bool safeHttps(String? value) {
   if (value == null || value.length > 2048 || RegExp(r'[\s\\]').hasMatch(value)) return false;

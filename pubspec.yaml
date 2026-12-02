@@ -1,7 +1,7 @@
 name: uai_biblia
 description: Leitor bíblico offline em português.
 publish_to: none
-version: 0.1.0-alpha.12+12
+version: 0.1.0-alpha.13+13
 environment:
   sdk: '>=3.8.0 <4.0.0'
 dependencies:
