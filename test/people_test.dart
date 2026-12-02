@@ -54,7 +54,7 @@ void main() {
   testWidgets('catálogo inicializado pela pesquisa e abre ficha', (tester) async {
     await tester.pumpWidget(const MaterialApp(home:PeoplePage(bible:fixture,initialQuery:'Abrão')));
     expect(find.text('Abraão'),findsOneWidget);
-    await tester.tap(find.text('Abraão'));
+    await tester.tap(find.byKey(const ValueKey('person-result-abraao')));
     await tester.pumpAndSettle();
     expect(find.text('Abrir árvore genealógica'),findsOneWidget);
     await tester.tap(find.text('Abrir árvore genealógica'));
@@ -71,7 +71,9 @@ void main() {
       onPressed:() async {result=await showPeopleStudy(context,fixture,initialQuery:'Abraão');},
       child:const Text('Abrir'))))));
     await tester.tap(find.text('Abrir')); await tester.pumpAndSettle();
-    await tester.tap(find.text('Abraão')); await tester.pumpAndSettle();
+    expect(find.text('Abraão'),findsNWidgets(2));
+    expect(find.byKey(const ValueKey('person-result-abraao')),findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('person-result-abraao'))); await tester.pumpAndSettle();
     await tester.tap(find.text('Gênesis 17:5').first); await tester.pumpAndSettle();
     expect(result?.reference?.id,'GEN/17/5');
     expect(find.text('Abrir'),findsOneWidget);

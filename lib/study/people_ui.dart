@@ -71,6 +71,7 @@ class _PeoplePageState extends State<PeoplePage> {
 }
 
 Widget _personTile(BuildContext context, Bible bible, BiblicalPerson person) => ListTile(
+  key: ValueKey('person-result-${person.id}'),
   dense: true, leading: const Icon(Icons.person_outline), title: Text(person.name),
   subtitle: Text(person.description, maxLines: 2, overflow: TextOverflow.ellipsis),
   trailing: const Icon(Icons.chevron_right), onTap: () => _next(context, PersonPage(bible: bible, person: person)));

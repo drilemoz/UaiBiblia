@@ -1,6 +1,9 @@
-# Uai Bíblia — 0.1.0-alpha.23
+# Uai Bíblia — 0.1.0-alpha.24
 
 Leitor bíblico Android em Flutter. App ID: `br.com.uai.uai_biblia`. Android compile/target 36, min 24. Flutter 3.50.0, Java 17.
+
+## Alpha.24 — Correções do CI
+Corrige a superfície Material do campo de pesquisa e identifica os resultados de personagens por ID estável nos testes. Mantém integralmente o catálogo da Alpha.23. A execução 22 do CI registrou 79 testes aprovados e 2 falhas; a nova execução ainda precisa confirmar as correções.
 
 ## Alpha.23 — Personagens e genealogias
 Em Início > Explore a Bíblia, abra Personagens e genealogias. O catálogo inicial inclui 104 fichas, oito famílias/grupos e 143 relações com referências. Pesquise por nome ou grafia alternativa, abra uma ficha, consulte a árvore interativa ou toque na referência para ler a Bíblia. Os dois relatos genealógicos de Jesus são independentes. O módulo funciona offline; Gemini é opcional, mediante ação explícita. Veja [documentação do módulo](docs/PEOPLE.md).

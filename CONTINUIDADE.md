@@ -1,6 +1,12 @@
 # Uai Bíblia — continuidade
 
-Base: `0.1.0-alpha.22+22`. Versão atual: `0.1.0-alpha.23+23` (CI usa o número da execução como build Android). Flutter/Dart, Android/Kotlin, ID `br.com.uai.uai_biblia`, SDK 36. Preservado o workflow único e os APKs universal, ARM 32/64 e x86_64.
+Base: `0.1.0-alpha.23+23`. Versão atual: `0.1.0-alpha.24+24` (CI usa o número da execução como build Android). Flutter/Dart, Android/Kotlin, ID `br.com.uai.uai_biblia`, SDK 36. Preservado o workflow único e os APKs universal, ARM 32/64 e x86_64.
+
+## Alpha.24 — correções da execução 22 do CI
+- 79 testes Flutter aprovados, dois falharam na execução anterior. O APK não foi gerado.
+- `lib/search_ui.dart`: Material com cor, contorno e recorte arredondado substitui Container decorado; preserva região de toque, foco, histórico e sugestões.
+- `lib/study/people_ui.dart`: chave estável por ID nos resultados; `test/people_test.dart` usa a chave em vez de texto ambíguo. `test/search_test.dart` verifica ausência de exceções.
+- Catálogo, SDK, dependências e workflow preservados. Testes Flutter e APK aguardam nova execução do CI.
 
 ## Alpha.23 — personagens e genealogias
 - `lib/study/people.dart`: catálogo parcial, 104 personagens, 143 relações, oito grupos e busca normalizada. Identidades distintas para homônimos; referências independentes de tradução; paternidade familiar de José distinta de vínculos parentais.

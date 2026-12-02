@@ -139,9 +139,11 @@ class SearchInputPanel extends StatelessWidget {
     final completions = suggestions.where((item) => searchNormalize(item) != typed &&
       !history.any((h) => searchNormalize(h) == searchNormalize(item))).take(5).toList();
     final expanded = focus.hasFocus && panelHeight >= 48 && (history.isNotEmpty || completions.isNotEmpty);
-    return TextFieldTapRegion(child: Container(
-      decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: focus.hasFocus ? scheme.primary : scheme.outlineVariant)),
+    return TextFieldTapRegion(child: Material(
+      color: scheme.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: focus.hasFocus ? scheme.primary : scheme.outlineVariant)),
+      clipBehavior: Clip.antiAlias,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: controller, focusNode: focus, onChanged: onChanged,
           onSubmitted: onSearch, textInputAction: TextInputAction.search,

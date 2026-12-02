@@ -123,6 +123,7 @@ void main() {
     await tester.tap(find.byType(TextField));
     await tester.pumpAndSettle();
     expect(find.text('Pesquisas recentes'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await tester.tap(find.byTooltip('Excluir pesquisa: Sabedoria'));
     await tester.pumpAndSettle();
     expect(find.text('Sabedoria'), findsNothing);
@@ -130,6 +131,7 @@ void main() {
     await tester.tap(find.text('Perdão'));
     await tester.pumpAndSettle();
     expect(submitted, 'Perdão');
+    expect(tester.takeException(), isNull);
     expect(find.text('Pesquisas recentes'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();

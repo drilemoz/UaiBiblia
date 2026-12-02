@@ -2,8 +2,8 @@ import 'dart:convert';
 
 const appId = 'br.com.uai.uai_biblia';
 const appName = 'Uai Bíblia';
-const sourceVersion = '0.1.0-alpha.23';
-const sourceBuild = 23;
+const sourceVersion = '0.1.0-alpha.24';
+const sourceBuild = 24;
 const portal = 'https://alsistemas.iguatama.online';
 const developerSite = 'https://adriedsonlemos.vercel.app';
 const developerName = 'Adriedson Lemos';
@@ -14,7 +14,11 @@ const whatsapp = 'https://wa.me/5537998747642';
 const whatsappNumber = '+55 37 99874-7642';
 const endpoint = String.fromEnvironment('AL_CORE_ENDPOINT');
 const privacyUrl = String.fromEnvironment('AL_CORE_PRIVACY_URL');
-const localNotes = '''### Novidades
+const localNotes = '''### Correções
+- Histórico e sugestões de pesquisa com superfície Material adequada.
+- Teste de navegação em personagens usa identificação única do resultado.
+
+### Novidades da Alpha.23
 - Personagens bíblicos e genealogias: 104 fichas, 143 vínculos referenciados e oito grupos offline.
 - Árvores navegáveis com ampliação, relações parentais e acesso às fichas.
 - Relatos de Mateus e Lucas separados, pesquisa integrada e abertura de versículos.
