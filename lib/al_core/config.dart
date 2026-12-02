@@ -2,8 +2,8 @@ import 'dart:convert';
 
 const appId = 'br.com.uai.uai_biblia';
 const appName = 'Uai Bíblia';
-const sourceVersion = '0.1.0-alpha.22';
-const sourceBuild = 22;
+const sourceVersion = '0.1.0-alpha.23';
+const sourceBuild = 23;
 const portal = 'https://alsistemas.iguatama.online';
 const developerSite = 'https://adriedsonlemos.vercel.app';
 const developerName = 'Adriedson Lemos';
@@ -15,10 +15,10 @@ const whatsappNumber = '+55 37 99874-7642';
 const endpoint = String.fromEnvironment('AL_CORE_ENDPOINT');
 const privacyUrl = String.fromEnvironment('AL_CORE_PRIVACY_URL');
 const localNotes = '''### Novidades
-- Pesquisa bíblica offline com índice local reutilizável, abreviações de livros e referências compactas, intervalos e versículos unidos.
-- Filtros em painel exclusivo: tradução instalada, livro ou testamento, frase, todas/qualquer palavra, prefixo e ordem bíblica ou relevância.
-- Destaque dos termos encontrados, histórico local apagável, sugestões e ações de copiar, salvar, compartilhar e explicar nos resultados.
-- Busca com espera de 300 ms, resultados anteriores ocultos durante digitação e paginação de 80 resultados.''';
+- Personagens bíblicos e genealogias: 104 fichas, 143 vínculos referenciados e oito grupos offline.
+- Árvores navegáveis com ampliação, relações parentais e acesso às fichas.
+- Relatos de Mateus e Lucas separados, pesquisa integrada e abertura de versículos.
+- Explicação complementar com Gemini usando a passagem da tradução instalada.''';
 
 bool safeHttps(String? value) {
   if (value == null || value.length > 2048 || RegExp(r'[\s\\]').hasMatch(value)) return false;

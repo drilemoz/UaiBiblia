@@ -1,6 +1,12 @@
 # Uai Bíblia — continuidade
 
-Base: `0.1.0-alpha.21+21`. Versão atual: `0.1.0-alpha.22+22` (CI usa o número da execução como build Android). Flutter/Dart, Android/Kotlin, ID `br.com.uai.uai_biblia`, SDK 36. Preservado o workflow único e os APKs universal, ARM 32/64 e x86_64.
+Base: `0.1.0-alpha.22+22`. Versão atual: `0.1.0-alpha.23+23` (CI usa o número da execução como build Android). Flutter/Dart, Android/Kotlin, ID `br.com.uai.uai_biblia`, SDK 36. Preservado o workflow único e os APKs universal, ARM 32/64 e x86_64.
+
+## Alpha.23 — personagens e genealogias
+- `lib/study/people.dart`: catálogo parcial, 104 personagens, 143 relações, oito grupos e busca normalizada. Identidades distintas para homônimos; referências independentes de tradução; paternidade familiar de José distinta de vínculos parentais.
+- `lib/study/people_ui.dart`: telas próprias, visualizador de três níveis com outros pais dos filhos, zoom e pan, fichas e navegação por relações. Mateus 1 e Lucas 3 são lidos separadamente do texto instalado, sem harmonização. Não há datas, atlas ou cronologia nesta versão.
+- `lib/main.dart`: atalho em Explore a Bíblia, resultado separado do catálogo na pesquisa lexical e integração com leitor e Gemini existente. O catálogo independe dos filtros de versículos; usa a tradução de leitura atual.
+- `test/people_test.dart`: testes de integridade, busca, distinção de vínculos, navegação, árvore e relatos. Verificações Python locais executadas; Flutter/Dart SDK indisponíveis neste ambiente, análise, testes Flutter e APK pendentes no CI. Sem alteração de dependências, ID, SDK 36 ou workflow.
 
 ## Alpha.22 — refinamento visual da pesquisa
 - `lib/search_ui.dart`: campo arredondado com histórico e sugestões integrados, exclusão individual, grade de seis assuntos (3 colunas em telas normais, 2 em telas estreitas ou fonte ampliada), catálogo de 18 termos, referências alinhadas e indicador offline discreto.

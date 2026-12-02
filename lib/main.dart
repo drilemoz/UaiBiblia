@@ -15,6 +15,8 @@ import 'reading_plan.dart';
 import 'reading_plan_ui.dart';
 import 'study_library.dart';
 import 'search_ui.dart';
+import 'study/people.dart';
+import 'study/people_ui.dart';
 import 'online.dart';
 import 'gemini_reader.dart';
 import 'verse_action_bar.dart';
@@ -376,6 +378,7 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
         homeShortcut(Icons.history,'Histórico',readingHistory),
         homeShortcut(Icons.favorite_outline,'Temas bíblicos',exploreThemes),
         homeShortcut(Icons.wb_sunny_outlined,'Devocional',dailyReflection),
+        homeShortcut(Icons.account_tree_outlined,'Personagens e genealogias',()=>unawaited(openPeople())),
       ])),
       const SizedBox(height:14),Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:Text('Sua atividade',style:Theme.of(pageContext).textTheme.titleMedium)),
       Card(child:Padding(padding:const EdgeInsets.symmetric(vertical:12,horizontal:4),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -383,6 +386,24 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
       ]))),
       const SizedBox(height:6),Text('Leitura offline • ${bible.books.length} livros',style:Theme.of(pageContext).textTheme.bodySmall),
     ]);
+  }
+  Future<void> openPeople({BiblicalPerson? person, String initialQuery = ''}) async {
+    searchFocus.unfocus();
+    stopSpeech();
+    final request = await showPeopleStudy(pageContext, bible, person: person, initialQuery: initialQuery);
+    if (!mounted || request == null) return;
+    final ref = request.reference;
+    if (ref != null) {
+      openPassage(ref);
+      return;
+    }
+    final selectedPerson = request.person;
+    if (selectedPerson != null) {
+      final passage = selectedPerson.reference;
+      final text = passage.text(bible);
+      if (text == null) { message('Passagem indisponível nesta tradução.'); return; }
+      await useAI('${selectedPerson.name} — ${passage.label(bible)} — ${bible.name}', text.text);
+    }
   }
   Widget homeShortcut(IconData icon, String label, VoidCallback onTap) {
     return Card(
@@ -757,6 +778,7 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
     final started = searchTerm.trim().length >= 2;
     final results = pending || !started ? const <StudyEntry>[] : bibleSearch.find(data,
       searchTerm, searchScope, searchMode, code, order: searchOrder);
+    final people = pending || !started ? const <BiblicalPerson>[] : findPeople(searchTerm);
     final count = min(results.length, searchLimit);
     final hasMore = count < results.length;
     final highlightQuery = results.isNotEmpty && isBibleReference(data, searchTerm) ? '' : searchTerm;
@@ -801,6 +823,11 @@ class _UaiBibliaState extends State<UaiBiblia> with WidgetsBindingObserver {
           style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w600))),
         Text(searchOrderLabels[searchOrder]!, style: Theme.of(pageContext).textTheme.bodySmall),
       ])),
+      if (!compact && people.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Card(child: ListTile(
+        dense: true, leading: const Icon(Icons.people_outline), title: Text(people.length == 1 ? people.first.name : '${people.length} personagens'),
+        subtitle: const Text('Catálogo de personagens • independente dos filtros de versículos'), trailing: const Icon(Icons.chevron_right),
+        onTap: () { rememberSearch(searchTerm); unawaited(openPeople(person: people.length == 1 ? people.first : null, initialQuery: searchTerm)); },
+      ))),
       Expanded(child: pending ? const Center(child: Text('Buscando…')) : !started ? SearchStart(onSearch: submitSearch) : count == 0 ? Center(child: SingleChildScrollView(padding: const EdgeInsets.all(16), child: Column(
           mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.search_off, size: 38),
             const Text('Nenhum versículo encontrado.'),
