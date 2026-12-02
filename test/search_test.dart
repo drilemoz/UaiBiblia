@@ -69,14 +69,70 @@ void main() {
     await tester.pumpAndSettle();
     expect(action, SearchAction.copy);
   });
-  testWidgets('Sugestões iniciam consulta e histórico pode ser limpo', (tester) async {
+  testWidgets('Grade de assuntos e referências iniciam consulta sem histórico visível', (tester) async {
     String? query;
-    var cleared = false;
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SearchStart(recent: const ['amor'],
-      onSearch: (value) => query = value, onClear: () => cleared = true))));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SearchStart(onSearch: (value) => query = value))));
+    expect(find.text('Pesquisas recentes'), findsNothing);
+    expect(tester.getTopLeft(find.text('Perdão')).dy, tester.getTopLeft(find.text('Sabedoria')).dy);
     await tester.tap(find.text('Jo 3:16'));
     expect(query, 'Jo 3:16');
-    await tester.tap(find.text('Limpar'));
-    expect(cleared, isTrue);
+    await tester.tap(find.text('Sabedoria'));
+    expect(query, 'Sabedoria');
+    await tester.tap(find.text('Ver todos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Assuntos bíblicos'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Coragem'), 120, scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.text('Coragem'));
+    await tester.pumpAndSettle();
+    expect(query, 'Coragem');
+  });
+  test('Completa referências parciais a partir dos livros instalados', () {
+    expect(referenceSuggestions(data, 'Jo'), ['João 3']);
+    expect(referenceSuggestions(data, 'Jó'), ['Jó 1']);
+    expect(referenceSuggestions(data, '1Co13'), ['1 Coríntios 13']);
+    expect(referenceSuggestions(data, 'Jo 3:'), ['João 3:16', 'João 3:18']);
+    expect(referenceSuggestions(data, 'Salm'), ['Salmos']);
+    expect(referenceSuggestions(data, 'Jo 99:'), isEmpty);
+  });
+  test('Completa a última palavra com vocabulário local e invalida ao trocar tradução', () {
+    final search = BibleSearch();
+    expect(search.wordSuggestions(data, 'am'), isEmpty);
+    search.find(data, 'am', SearchScope.all, SearchMode.prefix, '');
+    expect(search.wordSuggestions(data, 'am'), ['amor', 'amou']);
+    expect(search.wordSuggestions(data, 'Deus am'), ['Deus amor', 'Deus amou']);
+    const other = Bible('bpm', 'Outra', '', [Book('PSA', 'Salmos', [Chapter(1, [Verse('1', 'Amém.')])])]);
+    expect(search.wordSuggestions(other, 'am'), isEmpty);
+    search.find(other, 'am', SearchScope.all, SearchMode.prefix, '');
+    expect(search.wordSuggestions(other, 'am'), ['amem']);
+  });
+  testWidgets('Histórico fica dentro do campo e permite excluir e selecionar', (tester) async {
+    final controller = TextEditingController();
+    final focus = FocusNode();
+    final recent = ['Sabedoria', 'Perdão'];
+    String? submitted;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: StatefulBuilder(builder: (context, refresh) =>
+      ListenableBuilder(listenable: focus, builder: (context, _) => Column(children: [
+        SearchInputPanel(controller: controller, focus: focus, recent: recent, suggestions: const [],
+          panelHeight: 220, onChanged: (value) => refresh(() {}),
+          onSearch: (value) { submitted = value; controller.text = value; focus.unfocus(); refresh(() {}); },
+          onClearQuery: () { controller.clear(); refresh(() {}); },
+          onRemove: (value) => refresh(() => recent.remove(value)),
+          onClearHistory: () => refresh(recent.clear)),
+      ]))))));
+    expect(find.text('Pesquisas recentes'), findsNothing);
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    expect(find.text('Pesquisas recentes'), findsOneWidget);
+    await tester.tap(find.byTooltip('Excluir pesquisa: Sabedoria'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sabedoria'), findsNothing);
+    expect(focus.hasFocus, isTrue);
+    await tester.tap(find.text('Perdão'));
+    await tester.pumpAndSettle();
+    expect(submitted, 'Perdão');
+    expect(find.text('Pesquisas recentes'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+    focus.dispose();
   });
 }

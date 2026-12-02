@@ -1,6 +1,12 @@
 # Uai Bíblia — continuidade
 
-Base: `0.1.0-alpha.20+20`. Versão atual: `0.1.0-alpha.21+21` (CI usa o número da execução como build Android). Flutter/Dart, Android/Kotlin, ID `br.com.uai.uai_biblia`, SDK 36. Preservado o workflow único e os APKs universal, ARM 32/64 e x86_64.
+Base: `0.1.0-alpha.21+21`. Versão atual: `0.1.0-alpha.22+22` (CI usa o número da execução como build Android). Flutter/Dart, Android/Kotlin, ID `br.com.uai.uai_biblia`, SDK 36. Preservado o workflow único e os APKs universal, ARM 32/64 e x86_64.
+
+## Alpha.22 — refinamento visual da pesquisa
+- `lib/search_ui.dart`: campo arredondado com histórico e sugestões integrados, exclusão individual, grade de seis assuntos (3 colunas em telas normais, 2 em telas estreitas ou fonte ampliada), catálogo de 18 termos, referências alinhadas e indicador offline discreto.
+- `lib/main.dart`: controle de foco, painel limitado à altura disponível, fechamento ao confirmar ou sair, filtro ativo destacado e resultados preservados. Histórico mantém a mesma chave local e não aparece fora do campo.
+- `lib/study_library.dart`: sugestões de referências válidas pelos livros instalados e vocabulário local do índice para completar a última palavra (normalizado sem acentos), sem consulta remota. A primeira indexação continua síncrona e tem custo adicional de memória; sem benchmark em aparelho. Catálogo inicia pesquisa lexical, não semântica.
+- `test/search_test.dart`: atualização do teste da tela inicial e três cenários adicionais de referência, completamento e foco/histórico. Sem alteração de dependências, SDK 36 ou workflow. Flutter analyze/test e compilação ainda dependem do GitHub Actions; validar aparência em aparelho, com teclado, fontes ampliadas e tema escuro.
 
 ## Alpha.21
 - `lib/study_library.dart`: índice local reutilizável de uma tradução, palavras inteiras, prefixos, frase sem pontuação, qualquer palavra, classificação por correspondências e referência com aliases e intervalos unidos. Mantidos contratos existentes de pastas, favoritos e resolução de IDs.

@@ -1,4 +1,4 @@
-# Uai Bíblia — 0.1.0-alpha.21
+# Uai Bíblia — 0.1.0-alpha.22
 
 Leitor bíblico Android em Flutter. App ID: `br.com.uai.uai_biblia`. Android compile/target 36, min 24. Flutter 3.50.0, Java 17.
 
@@ -170,3 +170,9 @@ Em Ajustes → Backup e restauração, exporte o arquivo JSON para uma pasta de 
 - Painel de filtros, histórico de até 12 consultas efetivamente submetidas ou usadas, sugestões, destaque visual e ações nos resultados. O histórico é local, pode ser apagado e não integra o backup. Apenas a ação explícita de explicar utiliza Gemini.
 - Índice em memória de uma tradução por vez, construído sob demanda na primeira busca textual. Ainda não há medição em aparelhos; a primeira construção é síncrona.
 - `docs/SEARCH.md` descreve o funcionamento e a matriz de testes. Análise Flutter e testes Android aguardam CI.
+
+## Alpha.22 — refinamento visual da pesquisa
+- `lib/search_ui.dart`: campo arredondado com histórico e sugestões integrados, exclusão individual, grade de seis assuntos (3 colunas em telas normais, 2 em telas estreitas ou fonte ampliada), catálogo de 18 termos, referências alinhadas e indicador offline discreto.
+- `lib/main.dart`: controle de foco, painel limitado à altura disponível, fechamento ao confirmar ou sair, filtro ativo destacado e resultados preservados. Histórico mantém a mesma chave local e não aparece fora do campo.
+- `lib/study_library.dart`: sugestões de referências válidas pelos livros instalados e vocabulário local do índice para completar a última palavra (normalizado sem acentos), sem consulta remota. A primeira indexação continua síncrona e tem custo adicional de memória; sem benchmark em aparelho. Catálogo inicia pesquisa lexical, não semântica.
+- `test/search_test.dart`: atualização do teste da tela inicial e três cenários adicionais de referência, completamento e foco/histórico. Sem alteração de dependências, SDK 36 ou workflow. Flutter analyze/test e compilação ainda dependem do GitHub Actions; validar aparência em aparelho, com teclado, fontes ampliadas e tema escuro.

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'bible.dart';
 import 'study_library.dart';
 
@@ -116,32 +117,137 @@ class SearchResultTile extends StatelessWidget {
   }
 }
 
-class SearchStart extends StatelessWidget {
-  const SearchStart({super.key, required this.recent, required this.onSearch, required this.onClear});
-  final List<String> recent;
-  final ValueChanged<String> onSearch;
-  final VoidCallback onClear;
+/// The whole suggestion area belongs to the text field's tap region, so
+/// selecting or deleting history does not dismiss the keyboard accidentally.
+class SearchInputPanel extends StatelessWidget {
+  const SearchInputPanel({super.key, required this.controller, required this.focus,
+    required this.recent, required this.suggestions, required this.onChanged,
+    required this.onSearch, required this.onClearQuery, required this.onRemove,
+    required this.onClearHistory, required this.panelHeight});
+  final TextEditingController controller;
+  final FocusNode focus;
+  final List<String> recent, suggestions;
+  final ValueChanged<String> onChanged, onSearch, onRemove;
+  final VoidCallback onClearQuery, onClearHistory;
+  final double panelHeight;
+
   @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
-    if (recent.isNotEmpty) ...[
-      Row(children: [const Expanded(child: Text('Pesquisas recentes', style: TextStyle(fontWeight: FontWeight.w600))),
-        TextButton(onPressed: onClear, child: const Text('Limpar'))]),
-      for (final item in recent.take(5)) ListTile(dense: true, contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.history), title: Text(item, maxLines: 1, overflow: TextOverflow.ellipsis),
-        trailing: const Icon(Icons.north_west, size: 16), onTap: () => onSearch(item)),
-      const Divider(),
-    ],
-    Text('Explore a Bíblia', style: Theme.of(context).textTheme.titleMedium),
-    const SizedBox(height: 6),
-    Wrap(spacing: 6, runSpacing: 4, children: [for (final term in ['Fé', 'Amor', 'Esperança', 'Perdão', 'Paz', 'Sabedoria'])
-      ActionChip(label: Text(term), onPressed: () => onSearch(term))]),
-    const SizedBox(height: 16),
-    Text('Busque também por referência', style: Theme.of(context).textTheme.titleSmall),
-    const SizedBox(height: 4),
-    Wrap(spacing: 6, children: [for (final term in ['Jo 3:16', 'Sl 23', '1Co 13:4-7'])
-      ActionChip(label: Text(term), onPressed: () => onSearch(term))]),
-    const SizedBox(height: 8),
-    Text('Pesquisa local nas traduções instaladas, sem internet. Os resultados são versículos, não respostas de IA.',
-      style: Theme.of(context).textTheme.bodySmall),
-  ]);
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final typed = searchNormalize(controller.text);
+    final history = recent.where((item) => typed.isEmpty || searchNormalize(item).contains(typed)).take(12).toList();
+    final completions = suggestions.where((item) => searchNormalize(item) != typed &&
+      !history.any((h) => searchNormalize(h) == searchNormalize(item))).take(5).toList();
+    final expanded = focus.hasFocus && panelHeight >= 48 && (history.isNotEmpty || completions.isNotEmpty);
+    return TextFieldTapRegion(child: Container(
+      decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: focus.hasFocus ? scheme.primary : scheme.outlineVariant)),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: controller, focusNode: focus, onChanged: onChanged,
+          onSubmitted: onSearch, textInputAction: TextInputAction.search,
+          onTapOutside: (_) => focus.unfocus(),
+          inputFormatters: [LengthLimitingTextInputFormatter(160)],
+          decoration: InputDecoration(isDense: true, border: InputBorder.none,
+            contentPadding: const EdgeInsets.symmetric(vertical: 13),
+            prefixIcon: const Icon(Icons.search), hintText: 'Palavra, frase ou referência',
+            suffixIcon: controller.text.isNotEmpty
+              ? IconButton(tooltip: 'Limpar busca', onPressed: onClearQuery, icon: const Icon(Icons.clear))
+              : focus.hasFocus ? IconButton(tooltip: 'Fechar sugestões', onPressed: focus.unfocus,
+                  icon: const Icon(Icons.keyboard_hide_outlined)) : null)),
+        if (expanded) ...[
+          const Divider(height: 1, indent: 10, endIndent: 10),
+          ConstrainedBox(constraints: BoxConstraints(maxHeight: panelHeight), child: ListView(
+            primary: false, shrinkWrap: true, padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            children: [
+              if (history.isNotEmpty) ...[
+                Row(children: [const SizedBox(width: 8), Expanded(child: Text('Pesquisas recentes',
+                  style: Theme.of(context).textTheme.labelMedium)),
+                  TextButton(onPressed: onClearHistory, child: const Text('Limpar'))]),
+                for (final item in history) ListTile(dense: true, visualDensity: VisualDensity.compact,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                  leading: const Icon(Icons.history, size: 20), title: Text(item, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  onTap: () => onSearch(item), trailing: IconButton(tooltip: 'Excluir pesquisa: $item',
+                    onPressed: () => onRemove(item), icon: const Icon(Icons.close, size: 18))),
+              ],
+              if (completions.isNotEmpty) ...[
+                Padding(padding: const EdgeInsets.fromLTRB(8, 6, 8, 2), child: Text('Sugestões',
+                  style: Theme.of(context).textTheme.labelMedium)),
+                for (final item in completions) ListTile(dense: true, visualDensity: VisualDensity.compact,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                  leading: const Icon(Icons.search, size: 18), title: Text(item, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  trailing: const Icon(Icons.north_west, size: 16), onTap: () => onSearch(item)),
+              ],
+            ],
+          )),
+        ],
+      ]),
+    ));
+  }
+}
+
+const searchTopics = <String, IconData>{
+  'Fé': Icons.menu_book_outlined, 'Amor': Icons.favorite_border,
+  'Esperança': Icons.wb_twilight, 'Perdão': Icons.volunteer_activism_outlined,
+  'Paz': Icons.spa_outlined, 'Sabedoria': Icons.lightbulb_outline,
+  'Coragem': Icons.shield_outlined, 'Gratidão': Icons.emoji_emotions_outlined,
+  'Oração': Icons.front_hand_outlined, 'Justiça': Icons.balance,
+  'Misericórdia': Icons.favorite_border, 'Alegria': Icons.sentiment_satisfied_alt,
+  'Paciência': Icons.hourglass_bottom, 'Confiança': Icons.handshake_outlined,
+  'Salvação': Icons.wb_sunny_outlined, 'Humildade': Icons.person_outline,
+  'Verdade': Icons.check_circle_outline, 'Família': Icons.people_outline,
+};
+
+class SearchStart extends StatelessWidget {
+  const SearchStart({super.key, required this.onSearch});
+  final ValueChanged<String> onSearch;
+
+  Future<void> _catalog(BuildContext context) async {
+    final term = await showModalBottomSheet<String>(context: context, showDragHandle: true,
+      isScrollControlled: true, builder: (ctx) => SafeArea(child: FractionallySizedBox(heightFactor: .72,
+        child: Column(children: [
+          Text('Assuntos bíblicos', style: Theme.of(ctx).textTheme.titleLarge),
+          const Padding(padding: EdgeInsets.all(8), child: Text('Escolha uma palavra para pesquisar na tradução instalada.')),
+          Expanded(child: ListView(children: [for (final entry in searchTopics.entries)
+            ListTile(leading: Icon(entry.value), title: Text(entry.key), trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.pop(ctx, entry.key))])),
+        ]))));
+    if (term != null && context.mounted) onSearch(term);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), scheme = theme.colorScheme;
+    return ListView(padding: const EdgeInsets.fromLTRB(12, 4, 12, 12), children: [
+      Row(children: [Expanded(child: Text('Explore por assunto', style: theme.textTheme.titleMedium)),
+        TextButton(onPressed: () => _catalog(context), child: const Text('Ver todos'))]),
+      LayoutBuilder(builder: (ctx, constraints) {
+        final columns = constraints.maxWidth < 270 || MediaQuery.textScalerOf(ctx).scale(12) > 17 ? 2 : 3;
+        final items = searchTopics.entries.take(6).toList();
+        return Column(children: [
+          for (var start = 0; start < items.length; start += columns) ...[
+            if (start > 0) const SizedBox(height: 8),
+            Row(children: [for (var i = start; i < start + columns; i++) ...[
+              if (i > start) const SizedBox(width: 8),
+              Expanded(child: Material(color: scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(14), child: InkWell(borderRadius: BorderRadius.circular(14),
+                  onTap: () => onSearch(items[i].key), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+                    child: Column(children: [Icon(items[i].value, color: scheme.primary, size: 24),
+                      const SizedBox(height: 5), Text(items[i].key, textAlign: TextAlign.center,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelMedium)]))))),
+            ]]),
+          ],
+        ]);
+      }),
+      const SizedBox(height: 16),
+      Text('Referências bíblicas', style: theme.textTheme.titleSmall),
+      const SizedBox(height: 6),
+      Row(children: [for (final term in ['Jo 3:16', 'Sl 23', '1Co 13:4-7'])
+        Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: OutlinedButton(
+          style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+          onPressed: () => onSearch(term), child: Text(term, textAlign: TextAlign.center))))]),
+      const SizedBox(height: 12),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.wifi_off, size: 15, color: scheme.onSurfaceVariant),
+        const SizedBox(width: 5), Text('Pesquisa offline', style: theme.textTheme.bodySmall)]),
+    ]);
+  }
 }

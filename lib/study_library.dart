@@ -90,6 +90,7 @@ enum SearchOrder { canonical, relevance }
 String searchNormalize(String value) => normalize(value).trim().replaceAll(RegExp(r'\s+'), ' ');
 
 final _searchTokens = RegExp(r'[a-z0-9]+');
+final _searchDigits = RegExp(r'[0-9]');
 List<String> searchWords(String value) => _searchTokens.allMatches(normalize(value))
     .map((match) => match.group(0)!).toList(growable: false);
 String _phrase(String value) => searchWords(value).join(' ');
@@ -181,6 +182,7 @@ class BibleSearch {
   String? _key;
   List<_IndexedVerse> _index = const [];
   List<StudyEntry> _results = const [];
+  final _vocabulary = <String>{};
 
   List<StudyEntry> find(Bible bible, String query, SearchScope scope,
       SearchMode mode, String bookCode, {SearchOrder order = SearchOrder.canonical}) {
@@ -191,6 +193,7 @@ class BibleSearch {
       _key = null;
       _results = const [];
       _index = [];
+      _vocabulary.clear();
     }
     final key = '${scope.name}/${mode.name}/${order.name}/$bookCode/$term';
     if (_key == key) return _results;
@@ -223,7 +226,9 @@ class BibleSearch {
           for (var b = 0; b < bible.books.length; b++) {
             for (var c = 0; c < bible.books[b].chapters.length; c++) {
               for (var v = 0; v < bible.books[b].chapters[c].verses.length; v++) {
-                _index.add(_IndexedVerse(_entry(bible, b, c, v)));
+                final indexed = _IndexedVerse(_entry(bible, b, c, v));
+                _index.add(indexed);
+                _vocabulary.addAll(indexed.text.trim().split(' ').where((word) => word.length >= 2 && !_searchDigits.hasMatch(word)));
               }
             }
           }
@@ -262,6 +267,23 @@ class BibleSearch {
     return _results = List.unmodifiable(results);
   }
 
+  /// Completes the final word using the already-built local index. Does not
+  /// build an index merely because the search box received focus.
+  List<String> wordSuggestions(Bible bible, String query, {int limit = 5}) {
+    if (!identical(bible, _bible) || limit <= 0 || query.length > 160) return const [];
+    final match = RegExp(r'[a-zA-ZÀ-ÖØ-öø-ÿ]+$').firstMatch(query);
+    if (match == null) return const [];
+    final prefix = normalize(match.group(0)!);
+    if (prefix.length < 2) return const [];
+    final words = _vocabulary.where((word) => word != prefix && word.startsWith(prefix)).toList();
+    words.sort((a, b) {
+      final length = a.length.compareTo(b.length);
+      return length == 0 ? a.compareTo(b) : length;
+    });
+    return words.map((word) => '${query.substring(0, match.start)}$word')
+        .where((value) => value.length <= 160).take(limit).toList();
+  }
+
   StudyEntry _entry(Bible bible, int b, int c, int v) {
     final book = bible.books[b], chapter = bible.books[b].chapters[c];
     return StudyEntry('${bible.id}/${book.code}/${chapter.number}/${chapter.verses[v].number}', bible, b, c, v);
@@ -280,3 +302,53 @@ List<({int start, int end})> searchHighlights(String text, String query, {bool p
 }
 
 bool isBibleReference(Bible bible, String query) => _ReferenceQuery.parse(bible, query.trim()) != null;
+
+/// Suggestions use only the installed book/chapter/verse numbers. A partial
+/// reference is not treated as an exact reference until the user chooses it.
+List<String> referenceSuggestions(Bible bible, String query, {int limit = 5}) {
+  final term = query.trim();
+  if (term.isEmpty || term.length > 160 || limit <= 0) return const [];
+  final match = RegExp(r'^(.+?)\s*(\d+)(?:\s*[:.,]\s*(\d*))?$').firstMatch(term);
+  final suggestions = <String>[];
+  if (match != null) {
+    final book = _referenceBook(bible, match.group(1)!);
+    if (book == null) return const [];
+    final chapterPrefix = match.group(2)!;
+    final versePrefix = match.group(3);
+    for (final chapter in book.chapters) {
+      if (versePrefix == null) {
+        if (chapter.number.toString().startsWith(chapterPrefix)) {
+          suggestions.add('${book.name} ${chapter.number}');
+        }
+      } else if (chapter.number.toString() == chapterPrefix) {
+        for (final verse in chapter.verses) {
+          final number = RegExp(r'^\d+').stringMatch(verse.number);
+          if (number != null && number.startsWith(versePrefix)) {
+            suggestions.add('${book.name} ${chapter.number}:$number');
+            if (suggestions.length >= limit) break;
+          }
+        }
+      }
+      if (suggestions.length >= limit) break;
+    }
+  } else {
+    final prefix = _bookKey(term);
+    if (prefix.length < 2 || RegExp(r'[^a-zA-ZÀ-ÖØ-öø-ÿ0-9.\s]').hasMatch(term)) return const [];
+    final exact = _referenceBook(bible, term);
+    if (exact != null) {
+      for (final chapter in exact.chapters.take(limit)) {
+        suggestions.add('${exact.name} ${chapter.number}');
+      }
+    } else {
+      for (final book in bible.books) {
+        final aliases = (_aliases[book.code] ?? '').split(' ');
+        if (_bookKey(book.name).startsWith(prefix) || book.code.toLowerCase().startsWith(prefix) ||
+            aliases.any((alias) => alias.startsWith(prefix))) {
+          suggestions.add(book.name);
+          if (suggestions.length >= limit) break;
+        }
+      }
+    }
+  }
+  return suggestions.toSet().take(limit).toList();
+}

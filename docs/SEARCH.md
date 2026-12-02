@@ -1,4 +1,4 @@
-# Pesquisa bíblica — alpha.21
+# Pesquisa bíblica — alpha.22
 
 A busca usa exclusivamente traduções instaladas, sem conexão ou chave de IA. A tradução escolhida nos filtros pode ser diferente daquela em leitura; abrir um resultado seleciona a tradução correspondente. As ações de copiar, compartilhar, salvar e explicar mantêm a referência e tradução do resultado. Apenas explicar é uma ação online explícita via Gemini.
 
@@ -15,3 +15,9 @@ A busca usa exclusivamente traduções instaladas, sem conexão ou chave de IA. 
 
 ## Testes
 `test/study_library_test.dart` conserva os testes anteriores. `test/search_test.dart` acrescenta sete cenários de aliases, intervalos, normalização, classificação, cache, realce e widgets. Verificar manualmente no Android: digitação rápida, filtros, tradução alternativa, teclado em tela pequena, tema escuro, abertura de referência, ações de resultados, persistência e limpeza de histórico, e latência inicial. Testes Flutter e APK aguardam GitHub Actions.
+
+## Alpha.22 — refinamento visual da pesquisa
+- `lib/search_ui.dart`: campo arredondado com histórico e sugestões integrados, exclusão individual, grade de seis assuntos (3 colunas em telas normais, 2 em telas estreitas ou fonte ampliada), catálogo de 18 termos, referências alinhadas e indicador offline discreto.
+- `lib/main.dart`: controle de foco, painel limitado à altura disponível, fechamento ao confirmar ou sair, filtro ativo destacado e resultados preservados. Histórico mantém a mesma chave local e não aparece fora do campo.
+- `lib/study_library.dart`: sugestões de referências válidas pelos livros instalados e vocabulário local do índice para completar a última palavra (normalizado sem acentos), sem consulta remota. A primeira indexação continua síncrona e tem custo adicional de memória; sem benchmark em aparelho. Catálogo inicia pesquisa lexical, não semântica.
+- `test/search_test.dart`: atualização do teste da tela inicial e três cenários adicionais de referência, completamento e foco/histórico. Sem alteração de dependências, SDK 36 ou workflow. Flutter analyze/test e compilação ainda dependem do GitHub Actions; validar aparência em aparelho, com teclado, fontes ampliadas e tema escuro.
